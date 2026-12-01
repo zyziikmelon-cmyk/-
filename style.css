@@ -573,3 +573,31 @@ html{scroll-behavior:smooth}
 .upcoming-label{position:relative;z-index:2;font:700 clamp(24px,4vw,36px)/1.1 "Playfair Display",serif;background:linear-gradient(110deg,var(--gold-d),var(--gold-l));background-clip:text;-webkit-background-clip:text;color:transparent}
 .upcoming-date{position:relative;z-index:2;color:var(--mute);font-size:14px}
 
+/* Quiet interaction and page finish */
+body{background-image:none}
+.hcar{margin:20px var(--pad) 44px;border:1px solid var(--line);border-radius:calc(var(--r) + 10px);overflow:hidden;background:var(--panel)}
+.hcar>.hero{min-height:min(65vh,540px);padding-left:clamp(24px,5vw,64px);padding-right:clamp(24px,5vw,64px)}
+.hcar .hero-bg{opacity:.68;animation:none}
+.hcar .hero::before{display:none}
+.hcar .hero::after{background:linear-gradient(0deg,rgba(10,12,19,.93),transparent 80%),linear-gradient(90deg,rgba(10,12,19,.8),transparent 78%)}
+.hcar .hero-in{padding-top:96px}
+.hcar .hero h1{color:var(--text);background:none}
+.hcar .hero-mark{opacity:.1}
+.collection-page{padding-top:48px;min-height:55vh}
+.collection-page>h2,.fanhead h1{font:600 clamp(32px,4vw,48px)/1.15 'Playfair Display',serif;margin-bottom:28px}
+.collection-page>h2::before{display:none}
+.collection-page>.grid{padding-top:24px;border-top:1px solid var(--line)}
+.collection-page .none{margin-top:24px;padding:32px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+.fanhead{min-height:auto;margin-bottom:20px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.fanhead h1{margin-bottom:12px}.fanhead p{opacity:1;color:var(--mute);max-width:60ch}
+.csec{padding-top:16px}.gbox{border:1px solid var(--line);border-radius:var(--r);background:var(--panel);padding:clamp(12px,3vw,28px)}
+.top .icon:hover{transform:none;color:var(--gold)}
+.logo:hover{letter-spacing:.14em;filter:none}.logo:hover img{transform:none}
+.btn.main::after,.bigplay::after{display:none}
+.card:hover .thumb,.card:focus-visible .thumb{transform:translateY(-2px);box-shadow:0 12px 28px -20px rgba(0,0,0,.8);border-color:var(--gold)}
+.btn:hover,.bigplay:hover,.ghost:hover,.ibtn:hover,.vbtn:hover,.seasons button:hover,.dd:hover,.lang:hover{transform:translateY(-1px)}
+.btn:active,.bigplay:active,.ghost:active,.ibtn:active,.vbtn:active,.dd:active{transform:translateY(0)}
+.btn,.bigplay,.ghost,.ibtn,.vbtn,.seasons button,.dd,.lang,.nav a{transition:background-color .22s ease,border-color .22s ease,color .22s ease,transform .22s ease,box-shadow .22s ease}
+@media (max-width:700px){.hcar{margin:12px 12px 32px}.hcar>.hero{min-height:520px;padding:0 20px 52px}.collection-page{padding-top:32px}.collection-page>h2,.fanhead h1{margin-bottom:20px}}
+@media (prefers-reduced-motion:reduce){.hcar .hero-bg,.hcar .hero-in>*,.collection-page,.card,.btn{animation:none!important;transition:none!important}}
+
