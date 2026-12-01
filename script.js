@@ -158,10 +158,21 @@ function contCard(t) {
 }
 function epCard(t, si, i) {
   const e = t.seasons[si].episodes[i], p = prog[pk(t.id, si, i)];
+  const upcoming = !sourcesOf(e.video).length;
   const mins = p && p.d ? Math.ceil(p.d / 60) : Math.ceil(e.minutes || 0);
   const meta = watched(p) ? L().seen : started(p) ? leftText(p) : (mins ? mins + " " + L().min : "");
-  return card(mkThumb({ poster: e.poster || (t.kind === "movie" ? t.poster : ""), vid: (sourcesOf(e.video)[0] || [])[1], badge: i + 1, p, meta }), (i + 1) + " " + L().ep + ": " + tr(e.title), tr(e.desc), () => playEpisode(t.id, si, i), i * 60);
+  const thumb = mkThumb({ poster: e.poster || (t.kind === "movie" ? t.poster : ""), vid: (sourcesOf(e.video)[0] || [])[1], badge: i + 1, p, meta: upcoming ? "" : meta });
+  if (upcoming) {
+    thumb.classList.add("upcoming-thumb");
+    const date = e.release ? new Date(e.release + "T12:00:00") : null;
+    const label = date ? new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "long" }).format(date) : "";
+    thumb.append(h("span", { class: "upcoming-label" }, i === 0 && si === 1 ? label : (lang === "ru" ? "Скоро" : "Coming soon")));
+  }
+  const result = card(thumb, (i + 1) + " " + L().ep + ": " + tr(e.title), upcoming ? "" : tr(e.desc), upcoming ? () => {} : () => playEpisode(t.id, si, i), i * 60);
+  if (upcoming) { result.classList.add("upcoming-card"); result.removeAttribute("tabindex"); result.onclick = null; result.onkeydown = null; }
+  return result;
 }
+
 function railWrap(sc) {
   const mk = d => { const b = h("button", { class: "arr " + (d < 0 ? "l" : "r"), type: "button", "aria-label": d < 0 ? "Back" : "Next", onclick: () => sc.scrollBy({ left: d * sc.clientWidth * 0.85, behavior: "smooth" }) }); b.innerHTML = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return b; };
   const l = mk(-1), r = mk(1);
@@ -379,12 +390,12 @@ function epView(t) {
   if (mode === "all") {
     t.seasons.forEach((s, si) => {
       const ready = s.episodes.some(e => sourcesOf(e.video).length);
-      body.push(h("div", { class: "sblock" + (ready ? "" : " soon") }, h("h3", { class: "stitle" }, (si + 1) + " " + L().seasonW, ready ? null : h("span", null, L().soon)), ready ? grid(mk(si)) : h("p", { class: "soonp" }, L().soonT)));
+      body.push(h("div", { class: "sblock" + (ready ? "" : " soon") }, h("h3", { class: "stitle" }, (si + 1) + " " + L().seasonW, ready ? null : h("span", null, L().soon)), grid(mk(si))));
     });
   } else {
     if (t.seasons.length > 1) body.push(h("div", { class: "seasons" }, t.seasons.map((s, i) => h("button", { type: "button", "aria-pressed": i === tSeason, onclick: () => { tSeason = i; render(true); } }, i === tSeason ? (i + 1) + " " + L().seasonW : String(i + 1)))));
     const ready = t.seasons[tSeason].episodes.some(e => sourcesOf(e.video).length);
-    body.push(ready ? (mode === "grid" ? grid(mk(tSeason)) : hrail(mk(tSeason))) : h("p", { class: "soonp" }, L().soonT));
+    body.push(mode === "grid" ? grid(mk(tSeason)) : hrail(mk(tSeason)));
   }
   return h("div", { class: "epview" }, head, body);
 }
@@ -856,3 +867,4 @@ $("aCopy").onclick = () => { const o = $("aOut"); o.select(); try { navigator.cl
 
 // шапка слегка уплотняется и получает тень при прокрутке
 (function () { const top = document.querySelector(".top"); if (!top) return; let on = false; const f = () => { const s = window.scrollY > 24; if (s !== on) { on = s; top.classList.toggle("scrolled", s); } }; window.addEventListener("scroll", f, { passive: true }); f(); })();
+
