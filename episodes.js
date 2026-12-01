@@ -31,7 +31,16 @@ const SEASONS = [
   {
     trailer: "videos/trailer.mp4",
     episodes: [
-      { title: { ru: "Вторая серия", en: "Episode two" }, desc: { ru: "Описание серии.", en: "Episode description." }, poster: "", video: { "720": "", "1080": "" } }
+      { title: { ru: "За десять дней до Нового года", en: "Ten Days Before New Year" }, release: "2026-12-21", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} }
     ]
   },
   {
@@ -41,3 +50,4 @@ const SEASONS = [
     ]
   }
 ];
+
