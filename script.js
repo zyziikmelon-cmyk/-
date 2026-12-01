@@ -300,7 +300,7 @@ function giscusBox(term, title, id) {
 function commentsSection(t) { return giscusBox("fidorium-" + t.id, L().commentsT, "sec-comm"); }
 function viewFan() {
   const g = giscusBox("fidorium-fanzone", L().fanT, "sec-fan");
-  return [h("section", { class: "page fanhead" }, h("h1", null, L().fanT), h("p", null, L().fanSub)), g || h("section", { class: "page csec" }, h("p", { class: "dtext" }, L().fanOff))];
+  return [h("section", { class: "page fanhead collection-page" }, h("h1", null, L().fanT), h("p", null, L().fanSub)), g || h("section", { class: "page csec" }, h("p", { class: "dtext" }, L().fanOff))];
 }
 function autoTags(t) {
   const a = t.tags ? t.tags.map(x => tr(x)) : [tr(t.genre), t.kind === "series" ? t.seasons.length + " " + (L().seasons || "").toLowerCase() : "", t.age || "", t.year ? String(t.year) : "", t.country ? tr(t.country) : ""];
@@ -361,11 +361,11 @@ function viewHome() {
 }
 function viewList(kind) {
   const list = byNew(TITLES.filter(t => t.kind === kind));
-  return h("section", { class: "page" }, h("h2", null, kind === "movie" ? L().movies : L().series), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noList));
+  return h("section", { class: "page collection-page" }, h("h2", null, kind === "movie" ? L().movies : L().series), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noList));
 }
 function viewFav() {
   const list = fav.map(T).filter(Boolean);
-  return h("section", { class: "page" }, h("h2", null, L().favorites), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noFav));
+  return h("section", { class: "page collection-page" }, h("h2", null, L().favorites), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noFav));
 }
 const textOf = t => [tr(t.title), t.title.ru || "", t.title.en || "", tr(t.desc), tr(t.genre), t.year, kindLabel(t)].join(" ").toLowerCase();
 function viewSearch() {
