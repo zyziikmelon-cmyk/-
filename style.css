@@ -660,3 +660,25 @@ body{background-image:none}
   .skip, .upnext { bottom: calc(152px + env(safe-area-inset-bottom)); }
 }
 
+/* Compact carousel indicators and settings */
+.hcar > .hero { transition: opacity .42s ease, visibility .42s; }
+.hcar .hero-in, .hcar > .hero:not(.on) .hero-in, .hcar > .hero:not(.on) .hero-in > * { transform: none; }
+.hcar > .hero .hero-in > * { transition: none; animation: none; }
+.hdots { gap: 2px; bottom: 8px; right: 12px; }
+.hdots button, .hdots button.on { position: relative; width: 26px; height: 44px; background: transparent; }
+.hdots button[aria-current=true] { width: 40px; }
+.hdots button::before, .hdots button i { content: ""; position: absolute; inset: 18px 9px auto; width: auto; height: 8px; border-radius: 999px; }
+.hdots button::before { background: rgba(255,255,255,.48); }
+.hdots button[aria-current=true]:not(.auto) i { transform: scaleX(1); }
+.hdots button[aria-current=true].auto i { animation: dotfill 5s linear both; }
+.settings { padding-top: clamp(24px,5vw,56px); }
+.settings h1 { font-size: clamp(32px,5vw,48px); margin-bottom: 24px; }
+.settings .srow { min-height: 64px; gap: 12px; }
+.settings .srow select, .settings .srow .btn { min-height: 44px; font-size: 16px; }
+.settings .srow small { margin-top: 4px; font-size: 14px; }
+@media (max-width: 500px) {
+  .settings .srow:has(select), .settings .srow:has(.btns) { flex-wrap: wrap; }
+  .settings .srow select { max-width: 100%; }
+  .settings .srow :is(.dot,.bgdot) { width: 36px; height: 36px; }
+}
+
