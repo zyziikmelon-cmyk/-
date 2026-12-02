@@ -754,7 +754,12 @@ seek.addEventListener("pointermove", ev => {
   const r = seek.getBoundingClientRect(), k = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
   $("tip").hidden = !v.duration; $("tip").style.left = k * 100 + "%"; $("tip").textContent = fmt(k * (v.duration || 0));
 });
-seek.addEventListener("pointerup", () => { dragging = false; seek.classList.remove("drag"); });
+function endSeek() {
+  dragging = false;
+  seek.classList.remove("drag");
+  $("tip").hidden = true;
+}
+["pointerup", "pointercancel", "lostpointercapture"].forEach(event => seek.addEventListener(event, endSeek));
 seek.addEventListener("pointerleave", () => { $("tip").hidden = true; });
 $("pp").onclick = toggle;
 $("b10").onclick = () => skipBy(-10);
