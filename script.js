@@ -253,11 +253,11 @@ function detailHero(t) {
   const crumbs = h("nav", { class: "crumbs" }, h("a", { href: "#home" }, L().home), h("i", null, "›"), h("a", { href: t.kind === "series" ? "#series" : "#movies" }, t.kind === "series" ? L().series : L().movies), h("i", null, "›"), h("span", null, tr(t.title)));
   const bp = h("button", { class: "hbig", type: "button", "aria-label": L().trailer, onclick: () => trl ? playTrailer(t.id) : toast(L().noTrailer) }); bp.innerHTML = SVG.play;
   const on = fav.includes(t.id);
-  return h("section", { class: "hero detail" }, bg, bp, crumbs, h("div", { class: "hero-in" },
+  return h("section", { class: "hero detail" }, bg, trl ? bp : null, crumbs, h("div", { class: "hero-in" },
     h("h1", null, tr(t.title)), h("p", { class: "lead" }, tr(t.desc)),
     h("div", { class: "dmeta" }, scoreChip(t), meta.map(m => h("span", null, m))),
     meta2.length ? h("div", { class: "dmeta2" }, meta2.join(" · ")) : null,
-    h("div", { class: "actions" }, play, tb,
+    h("div", { class: "actions" }, play, trl ? tb : null,
       favIcon(t, on), shareBtn(t)),
     r.fresh ? null : h("p", { class: "rinfo" }, resumeLine(t))));
 }
