@@ -338,14 +338,39 @@ function hero(t, detail) {
 }
 
 function carousel(list) {
-  const slides = list.map((t, i) => { const e = hero(t); if (!i) e.classList.add("on"); return e; });
+  const slides = list.map(t => hero(t));
   const wrap = h("div", { class: "hcar" }, slides);
-  if (list.length < 2) return wrap;
-  let cur = 0, timer = 0;
-  const dots = h("div", { class: "hdots" }, list.map((t, i) => h("button", { type: "button", class: i ? "" : "on", "aria-label": tr(t.title), onclick: () => { show(i); restart(); } })));
-  function show(i) { cur = i; slides.forEach((s, k) => s.classList.toggle("on", k === i)); [...dots.children].forEach((d, k) => { d.classList.toggle("on", k === i); d.classList.toggle("auto", !!cfg.heroAuto); d.textContent = ""; d.append(h("i")); }); }
-  function restart() { clearInterval(timer); timer = setInterval(() => { if (!document.body.contains(wrap)) return clearInterval(timer); if (!cfg.heroAuto || !$("player").hidden || document.hidden) return; show((cur + 1) % list.length); }, 5000); }
-  wrap.append(dots); show(0); restart();
+  let current = 0;
+  let timer;
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const autoplay = list.length > 1 && cfg.heroAuto && !cfg.calm && !motion.matches;
+  const dots = list.map((t, i) => h("button", {
+    type: "button", "aria-label": tr(t.title), onclick: () => show(i)
+  }, h("i")));
+  function show(index) {
+    clearTimeout(timer);
+    current = index;
+    slides.forEach((slide, i) => {
+      slide.classList.toggle("on", i === index);
+      slide.inert = i !== index;
+      dots[i].setAttribute("aria-current", i === index ? "true" : "false");
+    });
+    if (!autoplay) return;
+    const dot = dots[index];
+    dot.classList.add("auto");
+    const fill = dot.firstChild;
+    fill.replaceWith(h("i"));
+    timer = setTimeout(function advance() {
+      if (!wrap.isConnected) return;
+      if (document.hidden || !$("player").hidden || wrap.contains(document.activeElement) && !dot.matches(":focus")) {
+        timer = setTimeout(advance, 1000);
+        return;
+      }
+      show((current + 1) % slides.length);
+    }, 5000);
+  }
+  if (list.length > 1) wrap.append(h("div", { class: "hdots" }, dots));
+  show(0);
   return wrap;
 }
 /* ---------- страницы ---------- */
@@ -367,7 +392,7 @@ function viewFav() {
   const list = fav.map(T).filter(Boolean);
   return h("section", { class: "page collection-page" }, h("h2", null, L().favorites), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noFav));
 }
-const textOf = t => [tr(t.title), t.title.ru || "", t.title.en || "", tr(t.desc), tr(t.genre), t.year, kindLabel(t)].join(" ").toLowerCase();
+const textOf = t => [SITE_TITLE, "Фидориум", tr(t.title), t.title.ru || "", t.title.en || "", tr(t.desc), tr(t.genre), t.year, kindLabel(t)].join(" ").toLowerCase();
 function viewSearch() {
   const q = $("q").value.trim().toLowerCase();
   const res = q ? TITLES.filter(t => textOf(t).includes(q)) : TITLES;
@@ -466,7 +491,7 @@ function route() { const x = location.hash.slice(1) || "home"; return x.indexOf(
 let lastKey = null;
 function render(anim) {
   document.documentElement.lang = lang;
-  document.title = SITE_TITLE;
+  document.title = "Фидориум (" + SITE_TITLE + ")";
   $("logo").textContent = ""; $("logo").append(h("img", { src: "icon-32.png", alt: "", width: 26, height: 26 }), SITE_TITLE);
   $("lang").textContent = lang === "ru" ? "EN" : "RU";
   $("q").placeholder = L().search;
