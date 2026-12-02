@@ -601,3 +601,62 @@ body{background-image:none}
 @media (max-width:700px){.hcar{margin:12px 12px 32px}.hcar>.hero{min-height:520px;padding:0 20px 52px}.collection-page{padding-top:32px}.collection-page>h2,.fanhead h1{margin-bottom:20px}}
 @media (prefers-reduced-motion:reduce){.hcar .hero-bg,.hcar .hero-in>*,.collection-page,.card,.btn{animation:none!important;transition:none!important}}
 
+/* Phone layout */
+@media (max-width: 700px) {
+  :root { --pad: 16px; }
+  .top, .top.scrolled {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 44px auto;
+    gap: 6px 8px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 4px;
+  }
+  .top .logo { font-size: 15px; gap: 6px; margin: 0; letter-spacing: .1em; }
+  .sbox { min-width: 0; }
+  .q, .q:focus { width: 100%; min-height: 44px; font-size: 16px; padding-left: 10px; }
+  .top .icon, .top .lang { min-width: 44px; min-height: 44px; }
+  .qx { width: 34px; height: 40px; }
+  .top .nav { grid-column: 1 / -1; display: flex; padding: 2px 2px 4px; }
+  .nav a { flex: 0 0 auto; padding: 10px 12px; min-height: 44px; font-size: 15px; white-space: nowrap; }
+  .navind { display: none; }
+  .nav a.on { background: var(--panel); }
+  .hcar > .hero { min-height: 0; padding: 0 18px 56px; }
+  .hcar .hero-in { padding-top: clamp(100px, 32vw, 190px); }
+  .hcar .lead { color: #e0e1e9; margin-bottom: 18px; }
+  .hdots { right: 12px; bottom: 8px; gap: 0; }
+  .hdots button, .hdots button.on { width: 44px; height: 44px; background: transparent; }
+  .hdots button::before, .hdots button i { position: absolute; inset: 20px 10px auto; width: auto; height: 4px; border-radius: 999px; }
+  .hdots button::before { content: ""; background: rgba(255,255,255,.32); }
+  .actions { gap: 8px; }
+  .btn, .seasons button, .dd, .ddm button, .tabbar button { min-height: 44px; }
+  .actions .btn { padding: 10px 14px; }
+  .collection-page > .grid, .row > .grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); }
+  .card h3 { font-size: 17px; line-height: 1.35; }
+  .card p, .none, .fanhead p { font-size: 15px; }
+  .hero.detail .hero-in { padding-bottom: 12px; }
+  .hero.detail h1 { font-size: clamp(34px, 9vw, 52px); }
+  .vlist .card p { font-size: 15px; }
+}
+@media (max-width: 700px), (pointer: coarse) and (max-height: 550px) {
+  .player .p-top { padding: calc(6px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 22px max(12px, env(safe-area-inset-left)); }
+  #pTitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .player .ctrl { padding: 28px max(12px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .player .icon, .player .pill, .menu button { min-width: 44px; min-height: 44px; }
+  .player .seek { height: 32px; }
+  .player .knob { transform: scale(1); }
+  .player .time { font-size: 14px; margin: 0; }
+  .player .menu { max-height: 42dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .skip, .upnext { bottom: calc(116px + env(safe-area-inset-bottom)); }
+  .un-actions { flex-wrap: wrap; }
+}
+@media (max-width: 530px) and (orientation: portrait) {
+  .player .row2 { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
+  .player .row2 > * { justify-self: center; }
+  .player .row2 > .sp { display: none; }
+  #time { grid-area: 1 / 1 / 2 / 4; justify-self: start; }
+  #next { grid-area: 1 / 4 / 2 / 7; justify-self: end; }
+  #pp, #b10, #f10, #mute, .player .qwrap, #fs { grid-row: 2; }
+  #b10, #f10 { display: block; padding: 0; }
+  #vol { display: none; }
+  .skip, .upnext { bottom: calc(152px + env(safe-area-inset-bottom)); }
+}
+
