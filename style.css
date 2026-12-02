@@ -682,3 +682,33 @@ body{background-image:none}
   .settings .srow :is(.dot,.bgdot) { width: 36px; height: 36px; }
 }
 
+/* Promoted titles and catalog surfaces */
+.hdots { gap: 0; }
+.hdots button, .hdots button.on { width: 21px; }
+.hdots button[aria-current=true] { width: 32px; }
+.hdots button::before, .hdots button i { inset-inline: 5px; }
+.hcar > .hero.on .hero-in > * { animation: feature-copy-in .46s var(--ease) both; }
+@keyframes feature-copy-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.collection-page {
+  padding-top: clamp(32px, 5vw, 64px);
+  background: radial-gradient(ellipse at 18% 0, var(--glow), transparent 66%) top / 100% 290px no-repeat;
+}
+.collection-page > h2, .fanhead h1 { margin-bottom: clamp(20px, 3vw, 32px); }
+.collection-page > .grid { gap: 20px; }
+.collection-page .card, .collection-page .none, #sec-fan .gbox {
+  background: linear-gradient(155deg, var(--panel), var(--bg));
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+.collection-page .card { padding: 8px 8px 14px; }
+.collection-page .card h3, .collection-page .card p { margin-inline: 6px; }
+.collection-page .card .thumb { border-radius: calc(var(--r) - 4px); }
+.fanhead { padding-bottom: 30px; }
+#sec-fan .gbox { padding: clamp(16px, 4vw, 32px); }
+@media (prefers-reduced-motion: reduce) {
+  .hcar > .hero.on .hero-in > * { animation: none; }
+}
+
