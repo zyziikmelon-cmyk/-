@@ -684,10 +684,15 @@ body{background-image:none}
 
 /* Promoted titles and catalog surfaces */
 .hdots { gap: 0; }
-.hdots button, .hdots button.on { width: 21px; }
-.hdots button[aria-current=true] { width: 32px; }
-.hdots button::before, .hdots button i { inset-inline: 5px; }
-.hcar > .hero.on .hero-in > * { animation: feature-copy-in .46s var(--ease) both; }
+.hdots button, .hdots button.on { width: 16px; }
+.hdots button[aria-current=true] { width: 24px; }
+.hdots button::before, .hdots button i { inset: 19px 5px auto; height: 6px; }
+@media (prefers-reduced-motion: no-preference) {
+  .feature-motion > .hero { transition: opacity .42s ease, visibility .42s !important; }
+  .feature-motion > .hero.on .hero-in { animation: feature-copy-in .52s var(--ease) both !important; }
+  .feature-motion .hdots button { transition: width .32s var(--ease) !important; }
+  .feature-motion .hdots button[aria-current=true].auto i { animation: dotfill 5s linear both !important; }
+}
 @keyframes feature-copy-in {
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
