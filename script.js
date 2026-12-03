@@ -492,7 +492,7 @@ function route() { const x = location.hash.slice(1) || "home"; return x.indexOf(
 let lastKey = null;
 function render(anim) {
   document.documentElement.lang = lang;
-  document.title = "Фидориум (" + SITE_TITLE + ")";
+  document.title = SITE_TITLE;
   $("logo").textContent = ""; $("logo").append(h("img", { src: "icon-32.png", alt: "", width: 26, height: 26 }), SITE_TITLE);
   $("lang").textContent = lang === "ru" ? "EN" : "RU";
   $("q").placeholder = L().search;
