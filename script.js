@@ -56,7 +56,7 @@ let prog = store.get("progress", {});
 let lasts = store.get("lasts", null);
 if (!lasts) { lasts = {}; const l = store.get("last", null); if (l) lasts.main = { s: l.s, i: l.i, ts: Date.now() }; }
 let cfg = Object.assign({ quality: "720", dub: "ru", accent: "gold", speed: 1, calm: false, autonext: true, autoskip: false, bg: "midnight", heroAuto: true, epMode: "rail", size: "m", radius: "m", font: "m", descs: true, glow: true }, store.get("cfg", {}));
-const LITE = /SMART-?TV|Tizen|Web0S|WebOS|BRAVIA|HbbTV|NetCast|Android TV|AFT/i.test(navigator.userAgent) || (navigator.hardwareConcurrency || 8) <= 2;
+const LITE = /SMART-?TV|Tizen|Web0S|WebOS|BRAVIA|HbbTV|NetCast|Android TV|AFT/i.test(navigator.userAgent);
 const ACCENTS = { gold: ["#d9b46b", "#a97a2c", "#f3dca4", "217,180,107"], coral: ["#ff8a6b", "#c4553a", "#ffc2b0", "255,138,107"], mint: ["#6bd9a8", "#2e9c70", "#b5f0d6", "107,217,168"], sky: ["#6bb8ff", "#2f7fc7", "#b8dcff", "107,184,255"], lilac: ["#b79bff", "#7a5ccf", "#dccfff", "183,155,255"], ruby: ["#ff4d6d", "#c2213f", "#ffb3c1", "255,77,109"], amber: ["#ffb020", "#c77d00", "#ffe0a3", "255,176,32"], lime: ["#a6e22e", "#6f9c10", "#dcf5a8", "166,226,46"], aqua: ["#2fe0d6", "#109e96", "#aef4ef", "47,224,214"], pink: ["#ff6bd6", "#c23aa0", "#ffc2ee", "255,107,214"], snow: ["#f2f2f2", "#9a9a9a", "#ffffff", "242,242,242"] };
 const BGS = { midnight: ["#0a0c13", "#131726", "#232940"], graphite: ["#0e0e10", "#19191c", "#2a2a2f"], wine: ["#12080c", "#1f0f16", "#38202a"], forest: ["#07100d", "#0f1c17", "#1f3a30"], ocean: ["#06101c", "#0d1b2e", "#1d3150"], plum: ["#100818", "#1c1029", "#35214a"], cocoa: ["#120d09", "#1f1812", "#3a2d22"], steel: ["#0b0f12", "#151b20", "#27313a"] };
 function applyTheme() {
@@ -299,7 +299,7 @@ function giscusBox(term, title, id) {
 }
 function commentsSection(t) { return giscusBox("fidorium-" + t.id, L().commentsT, "sec-comm"); }
 function viewFan() {
-  const g = giscusBox("fidorium-fanzone", L().fanT, "sec-fan");
+  const g = giscusBox("fidorium-fanzone", L().commentsT, "sec-fan");
   return [h("section", { class: "page fanhead collection-page" }, h("h1", null, L().fanT), h("p", null, L().fanSub)), g || h("section", { class: "page csec" }, h("p", { class: "dtext" }, L().fanOff))];
 }
 function autoTags(t) {
@@ -344,7 +344,7 @@ function carousel(list) {
   let timer;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   wrap.classList.toggle("feature-motion", !cfg.calm);
-  const autoplay = list.length > 1 && cfg.heroAuto && !cfg.calm && !motion.matches;
+  const autoplay = list.length > 1 && cfg.heroAuto && !cfg.calm;
   const dots = list.map((t, i) => h("button", {
     type: "button", "aria-label": tr(t.title), onclick: () => show(i)
   }, h("i")));
@@ -356,14 +356,14 @@ function carousel(list) {
       slide.inert = i !== index;
       dots[i].setAttribute("aria-current", i === index ? "true" : "false");
     });
-    if (!autoplay) return;
+    if (!autoplay || motion.matches) return;
     const dot = dots[index];
     dot.classList.add("auto");
     const fill = dot.firstChild;
     fill.replaceWith(h("i"));
     timer = setTimeout(function advance() {
-      if (!wrap.isConnected) return;
-      if (document.hidden || !$("player").hidden || wrap.contains(document.activeElement) && !dot.matches(":focus")) {
+      if (!wrap.isConnected || motion.matches) return;
+      if (document.hidden || !$("player").hidden || wrap.contains(document.activeElement) && !dots.includes(document.activeElement)) {
         timer = setTimeout(advance, 1000);
         return;
       }
@@ -385,13 +385,24 @@ function viewHome() {
     row(L().topRow, tops.map((t, i) => titleCard(t, { rank: i + 1 })), "toprow"),
     h("section", { class: "row" }, h("h2", null, L().allRow), grid(byNew(TITLES).map(t => titleCard(t))))];
 }
+function collectionCards(list) {
+  if (list.length !== 1) return grid(list.map(t => titleCard(t)));
+  const t = list[0];
+  const thumb = mkThumb({ poster: t.poster, vid: firstVid(t) });
+  return h("a", { class: "collection-feature", href: "#title-" + t.id }, thumb,
+    h("div", { class: "collection-copy" },
+      h("p", { class: "collection-meta" }, [t.year, tr(t.genre)].filter(Boolean).join(" · ")),
+      h("h2", null, tr(t.title)), h("p", null, tr(t.desc)),
+      h("span", { class: "collection-link" }, L().more, h("span", { "aria-hidden": "true" }, "→"))));
+}
 function viewList(kind) {
   const list = byNew(TITLES.filter(t => t.kind === kind));
-  return h("section", { class: "page collection-page" }, h("h2", null, kind === "movie" ? L().movies : L().series), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noList));
+  return h("section", { class: "page collection-page" }, h("h2", null, kind === "movie" ? L().movies : L().series), list.length ? collectionCards(list) : h("p", { class: "none" }, L().noList));
 }
 function viewFav() {
   const list = fav.map(T).filter(Boolean);
-  return h("section", { class: "page collection-page" }, h("h2", null, L().favorites), list.length ? grid(list.map(t => titleCard(t))) : h("p", { class: "none" }, L().noFav));
+  return h("section", { class: "page collection-page" }, h("h2", null, L().favorites), list.length ? collectionCards(list) : h("div", { class: "none" },
+    h("p", null, L().noFav), h("a", { class: "btn", href: "#series" }, L().series), h("a", { class: "btn", href: "#movies" }, L().movies)));
 }
 const textOf = t => [SITE_TITLE, "Фидориум", tr(t.title), t.title.ru || "", t.title.en || "", tr(t.desc), tr(t.genre), t.year, kindLabel(t)].join(" ").toLowerCase();
 function viewSearch() {
@@ -442,7 +453,14 @@ function viewTitle(id) {
 function viewSettings() {
   const sel = (opts, val, fn) => { const x = h("select", { onchange: () => fn(x.value) }, opts.map(([k, l]) => h("option", { value: k }, l))); x.value = val; return x; };
   const sw = k => { const b = h("button", { class: "sw", type: "button", role: "switch", "aria-checked": cfg[k], onclick: () => { cfg[k] = !cfg[k]; saveAll(); applyTheme(); b.setAttribute("aria-checked", cfg[k]); } }, h("i")); return b; };
-  const r = (l, sub, ctl) => h("div", { class: "srow" }, h("div", null, h("b", null, l), sub ? h("small", null, sub) : null), ctl);
+  const r = (label, hint, control) => {
+    if (control.matches('select, [role="switch"]')) control.setAttribute("aria-label", label);
+    return h("div", { class: "srow" }, h("div", null, h("b", null, label), hint ? h("small", null, hint) : null), control);
+  };
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motionHint = reduced
+    ? (lang === "ru" ? "Система сейчас запрашивает уменьшение движения. Сайт учитывает эту настройку." : "Your system currently requests reduced motion. FIDORIUM follows that preference.")
+    : L().sCalmHint;
   const sec = t => h("h3", { class: "sec" }, t);
   const dots = h("div", { class: "acc" }, Object.keys(ACCENTS).map(k => h("button", { type: "button", class: "dot" + (cfg.accent === k ? " on" : ""), style: "background:" + ACCENTS[k][0], "aria-label": k, onclick: () => { cfg.accent = k; saveAll(); applyTheme(); render(); } })));
   const bgs = h("div", { class: "acc" }, Object.keys(BGS).map(k => h("button", { type: "button", class: "bgdot" + (cfg.bg === k ? " on" : ""), title: L().bgNames[k], style: "background:linear-gradient(135deg," + BGS[k][1] + "," + BGS[k][0] + ");border-color:" + BGS[k][2], "aria-label": L().bgNames[k], onclick: () => { cfg.bg = k; saveAll(); applyTheme(); render(); } })));
@@ -453,6 +471,8 @@ function viewSettings() {
   }
   return h("section", { class: "page settings" }, h("h1", null, L().settings),
     statsBlock(),
+    h("div", { class: "settings-group" }, sec(lang === "ru" ? "Движение" : "Motion"),
+      r(L().sHero, L().sHeroHint, sw("heroAuto")), r(L().sCalm, motionHint, sw("calm"))),
     sec(L().secWatch),
     r(L().sQuality, L().sQHint, sel([["max", L().qMax], ["720", "720p"], ["480", "480p"]], cfg.quality, x => { cfg.quality = x; saveAll(); })),
     r(L().sDub, L().sDubHint, sel([["ru", L().dubNames.ru], ["en", L().dubNames.en]], cfg.dub, x => { cfg.dub = x; saveAll(); })),
@@ -465,8 +485,6 @@ function viewSettings() {
     r(L().sFont, null, sel([["s", L().ftS], ["m", L().ftM], ["l", L().ftL]], cfg.font, x => { cfg.font = x; saveAll(); applyTheme(); })),
     r(L().sDesc, L().sDescH, sw("descs")),
     r(L().sGlow, null, sw("glow")),
-    r(L().sHero, L().sHeroHint, sw("heroAuto")),
-    r(L().sCalm, L().sCalmHint, sw("calm")),
     sec(L().secData),
     r(L().sBackup, L().sBHint, h("div", { class: "btns" }, h("button", { class: "btn", type: "button", onclick: exportData }, L().exp), h("button", { class: "btn", type: "button", onclick: importData }, L().imp))),
     r(L().sReset, null, h("button", { class: "btn", type: "button", onclick: resetAll }, L().reset)),
@@ -898,4 +916,5 @@ $("aCopy").onclick = () => { const o = $("aOut"); o.select(); try { navigator.cl
 
 // шапка слегка уплотняется и получает тень при прокрутке
 (function () { const top = document.querySelector(".top"); if (!top) return; let on = false; const f = () => { const s = window.scrollY > 24; if (s !== on) { on = s; top.classList.toggle("scrolled", s); } }; window.addEventListener("scroll", f, { passive: true }); f(); })();
+
 
