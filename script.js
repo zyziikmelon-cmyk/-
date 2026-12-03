@@ -343,6 +343,7 @@ function carousel(list) {
   let current = 0;
   let timer;
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  wrap.classList.toggle("feature-motion", !cfg.calm);
   const autoplay = list.length > 1 && cfg.heroAuto && !cfg.calm && !motion.matches;
   const dots = list.map((t, i) => h("button", {
     type: "button", "aria-label": tr(t.title), onclick: () => show(i)
