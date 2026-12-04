@@ -511,6 +511,10 @@ let lastKey = null;
 function render(anim) {
   document.documentElement.lang = lang;
   document.title = SITE_TITLE;
+  const playerLabels = lang === "ru"
+    ? { back: "Закрыть плеер", b10: "Назад на 10 секунд", f10: "Вперёд на 10 секунд", gear: "Настройки видео", fs: "Полный экран", seek: "Перемотка", vol: "Громкость", mute: "Звук" }
+    : { back: "Close player", b10: "Back 10 seconds", f10: "Forward 10 seconds", gear: "Video settings", fs: "Fullscreen", seek: "Seek", vol: "Volume", mute: "Sound" };
+  Object.entries(playerLabels).forEach(([id, label]) => $(id).setAttribute("aria-label", label));
   $("logo").textContent = ""; $("logo").append(h("img", { src: "icon-32.png", alt: "", width: 26, height: 26 }), SITE_TITLE);
   $("lang").textContent = lang === "ru" ? "EN" : "RU";
   $("q").placeholder = L().search;
@@ -601,6 +605,9 @@ function openPlayer(o) {
   document.body.style.overflow = "hidden";
   $("player").hidden = false;
   $("pTitle").textContent = o.title;
+  $("pMeta").textContent = o.subtitle || "";
+  $("pMeta").hidden = !o.subtitle;
+  $("back").focus({ preventScroll: true });
   o.dubs = o.dubs || { ru: o.sources };
   o.dubKey = o.dubs[cfg.dub] ? cfg.dub : (o.dubs.ru ? "ru" : Object.keys(o.dubs)[0]);
   o.srcs = sourcesOf(o.dubs[o.dubKey]);
@@ -623,6 +630,7 @@ function playEpisode(tid, s, i) {
   openPlayer({
     tid, id: pk(tid, s, i), fp: fpOf(e),
     title: tr(t.title) + (t.kind === "movie" ? "" : " · " + L().season + " " + (s + 1) + ": " + (i + 1) + " " + L().ep),
+    subtitle: t.kind === "series" ? tr(e.title) : "",
     dubs: Object.assign({ ru: e.video }, e.dub || {}),
     intro: e.intro || t.seasons[s].intro || null,
     credits: e.credits || t.seasons[s].credits || null,
@@ -645,7 +653,8 @@ function saveProgress(force) {
 }
 function resetPlayerUI() {
   ["skip", "upnext", "empty", "spin", "author", "qmenu"].forEach(i => { const e = $(i); if (e) e.hidden = true; });
-  clearTimeout(spinT); clearTimeout(loadT); clearInterval(aTimer); stalls = [];
+  clearTimeout(spinT); clearTimeout(loadT); clearTimeout(hideT); clearInterval(aTimer); stalls = [];
+  endSeek();
   $("player").classList.remove("idle"); $("unBar").style.transform = "scaleX(0)"; $("skFill").style.transform = "scaleX(0)";
   menuOpen = false;
 }
@@ -674,7 +683,13 @@ function updateUpNext() {
   if ($("upnext").hidden) showUpNext(a.nextInfo);
 }
 function updateUI() {
-  const d = v.duration || 0, t = v.currentTime || 0, k = d ? t / d : 0;
+  const d = Number.isFinite(v.duration) ? v.duration : 0;
+  const t = Math.min(d, v.currentTime || 0), k = d ? t / d : 0;
+  const slider = $("seek");
+  slider.setAttribute("aria-disabled", String(!d));
+  slider.setAttribute("aria-valuemax", String(Math.ceil(d)));
+  slider.setAttribute("aria-valuenow", String(Math.floor(t)));
+  slider.setAttribute("aria-valuetext", fmt(t) + " / " + fmt(d));
   $("fill").style.width = k * 100 + "%"; $("knob").style.left = k * 100 + "%";
   $("time").textContent = fmt(t) + " / " + fmt(d);
   let b = 0;
@@ -693,12 +708,14 @@ function checkSkip() {
   if ($("skTxt").textContent !== txt) $("skTxt").textContent = txt;
   sk.hidden = !(inI || inC);
 }
-function syncPP() { $("pp").innerHTML = v.paused ? IC.play : IC.pause; $("pp").setAttribute("aria-label", v.paused ? "Play" : "Pause"); }
+function syncPP() { $("pp").innerHTML = v.paused ? IC.play : IC.pause; $("pp").setAttribute("aria-label", v.paused ? (lang === "ru" ? "Воспроизвести" : "Play") : (lang === "ru" ? "Пауза" : "Pause")); }
 function syncVol() { $("mute").innerHTML = v.muted || v.volume === 0 ? IC.mute : IC.vol; $("vol").value = v.muted ? 0 : v.volume; }
 function poke() {
   const p = $("player");
   p.classList.remove("idle"); clearTimeout(hideT);
-  if (!v.paused && !menuOpen) hideT = setTimeout(() => p.classList.add("idle"), 2800);
+  if (!v.paused && !menuOpen && !dragging) hideT = setTimeout(() => {
+    if (!p.querySelector(".ctrl :focus-visible, .p-top :focus-visible")) p.classList.add("idle");
+  }, 2800);
 }
 const toggle = () => { if (v.paused) v.play().catch(() => {}); else v.pause(); };
 const skipBy = s => { if (v.duration) v.currentTime = Math.min(v.duration, Math.max(0, v.currentTime + s)); updateUI(); };
@@ -710,7 +727,7 @@ function toggleFS() {
   else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
 }
 function switchSrc(u) {
-  if (!active) return;
+  if (!active || active.cur === u && $("empty").hidden) return;
   const t = v.currentTime, was = !v.paused;
   active.resumeAt = t;
   loadSrc(u, was);
@@ -721,20 +738,35 @@ function switchDub(k) {
   cfg.dub = k; saveAll();
   switchSrc(pickSrc(active.srcs));
 }
-function closeMenu() { $("qmenu").hidden = true; menuOpen = false; }
+function closeMenu(restoreFocus = false) {
+  $("qmenu").hidden = true;
+  $("gear").setAttribute("aria-expanded", "false");
+  menuOpen = false;
+  if (restoreFocus) $("gear").focus({ preventScroll: true });
+}
 function openMenu() {
   const m = $("qmenu"), a = active;
   m.replaceChildren();
-  const add = (title, items) => {
-    m.append(h("div", { class: "mh" }, title));
-    items.forEach(([label, on, fn]) => m.append(h("button", { type: "button", class: on ? "on" : "", onclick: () => { fn(); closeMenu(); poke(); } }, label)));
+  const add = (title, items, compact = false) => {
+    const group = h("div", { class: compact ? "menu-group compact" : "menu-group", role: "group", "aria-label": title }, h("div", { class: "mh" }, title));
+    items.forEach(([label, selected, action]) => {
+      const button = h("button", { type: "button", onclick: () => { action(); closeMenu(true); poke(); } }, label);
+      if (typeof selected === "boolean") button.setAttribute("aria-pressed", String(selected));
+      group.append(button);
+    });
+    m.append(group);
   };
   const dk = a && a.dubs ? Object.keys(a.dubs).filter(k => sourcesOf(a.dubs[k]).length) : [];
   if (dk.length > 1) add(L().dub, dk.map(k => [L().dubNames[k] || k.toUpperCase(), k === a.dubKey, () => switchDub(k)]));
   if (a && a.srcs && a.srcs.length >= 1) add(L().quality, a.srcs.map(([k, u]) => [isNaN(k) ? k : k + "p", u === a.cur, () => switchSrc(u)]));
-  add(L().speed, [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => [r === 1 ? L().normal : r + "x", rate === r, () => { rate = r; v.playbackRate = r; }]));
-  if (a && a.cur) add(L().author, [[L().authorTool, false, () => openAuthor()]]);
-  m.hidden = false; menuOpen = true; poke();
+  add(L().speed, [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => [r === 1 ? L().normal : r + "x", rate === r, () => { rate = r; v.playbackRate = r; }]), true);
+  if (a && a.cur) add(L().author, [[L().authorTool, null, () => openAuthor()]]);
+  m.hidden = false;
+  $("gear").setAttribute("aria-expanded", "true");
+  menuOpen = true;
+  const firstOption = m.querySelector("button");
+  if (firstOption) firstOption.focus({ preventScroll: true });
+  poke();
 }
 
 v.addEventListener("loadedmetadata", () => {
@@ -778,21 +810,47 @@ v.addEventListener("ended", () => {
   const n = active.nextInfo;
   if (n && cfg.autonext && !active.dismissed) playEpisode(active.tid, n.s, n.i);
 });
-v.addEventListener("click", () => { if (wasIdle && matchMedia("(pointer:coarse)").matches) return; toggle(); });
+v.addEventListener("click", () => {
+  if (menuOpen) { closeMenu(); poke(); return; }
+  if (wasIdle && matchMedia("(pointer:coarse)").matches) return;
+  toggle();
+});
 v.addEventListener("dblclick", toggleFS);
 
 const pl = $("player");
 pl.addEventListener("pointerdown", () => { wasIdle = pl.classList.contains("idle"); }, true);
 ["mousemove", "pointerdown", "touchstart"].forEach(ev => pl.addEventListener(ev, poke, { passive: true }));
-$("ctrl").addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });
+pl.addEventListener("focusin", poke);
+pl.addEventListener("click", event => {
+  if (menuOpen && !event.target.closest("#gear, #qmenu")) { closeMenu(); poke(); }
+});
 const seek = $("seek");
 function seekAt(ev) {
   const r = seek.getBoundingClientRect();
   const k = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
-  if (v.duration) v.currentTime = k * v.duration;
+  if (Number.isFinite(v.duration)) v.currentTime = k * v.duration;
   updateUI();
 }
-seek.addEventListener("pointerdown", ev => { dragging = true; seek.classList.add("drag"); seek.setPointerCapture(ev.pointerId); seekAt(ev); });
+seek.addEventListener("pointerdown", event => {
+  if (event.button !== 0 || !Number.isFinite(v.duration)) return;
+  dragging = true;
+  seek.classList.add("drag");
+  seek.setPointerCapture(event.pointerId);
+  poke();
+  seekAt(event);
+});
+seek.addEventListener("keydown", event => {
+  if (!Number.isFinite(v.duration)) return;
+  const offsets = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5 };
+  if (event.key === "Home" || event.key === "End") {
+    v.currentTime = event.key === "Home" ? 0 : v.duration;
+    updateUI();
+  } else if (Object.prototype.hasOwnProperty.call(offsets, event.key)) skipBy(offsets[event.key]);
+  else return;
+  event.preventDefault();
+  event.stopPropagation();
+  poke();
+});
 seek.addEventListener("pointermove", ev => {
   if (dragging) seekAt(ev);
   const r = seek.getBoundingClientRect(), k = Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width));
@@ -803,7 +861,7 @@ function endSeek() {
   seek.classList.remove("drag");
   $("tip").hidden = true;
 }
-["pointerup", "pointercancel", "lostpointercapture"].forEach(event => seek.addEventListener(event, endSeek));
+["pointerup", "pointercancel", "lostpointercapture"].forEach(event => seek.addEventListener(event, () => { endSeek(); poke(); }));
 seek.addEventListener("pointerleave", () => { $("tip").hidden = true; });
 $("pp").onclick = toggle;
 $("b10").onclick = () => skipBy(-10);
@@ -826,7 +884,7 @@ $("back").onclick = closePlayer;
 document.addEventListener("keydown", e => {
   if ($("player").hidden) return;
   const k = e.key;
-  if (k === "Escape") { if (menuOpen) closeMenu(); else if (!$("upnext").hidden) { if (active) active.dismissed = true; hideUpNext(); } else closePlayer(); return; }
+  if (k === "Escape") { if (menuOpen) { closeMenu(true); poke(); } else if (!$("upnext").hidden) { if (active) active.dismissed = true; hideUpNext(); } else closePlayer(); return; }
   if (e.target.tagName === "INPUT" || (e.target.tagName === "BUTTON" && e.target.closest("#player") && (k === " " || k === "Enter"))) return;
   if (k === " " || k === "k") { e.preventDefault(); toggle(); }
   else if (k === "ArrowRight") { e.preventDefault(); skipBy(10); }
@@ -859,8 +917,24 @@ function openSearchPage() { if (route()[0] === "search") render(true); else go("
 $("q").addEventListener("input", sugRender);
 $("q").addEventListener("focus", () => { if ($("q").value.trim()) sugRender(); });
 $("q").addEventListener("keydown", e => {
+  if (e.key === "ArrowDown" && !$('sug').hidden) {
+    const result = $('sug').querySelector('button');
+    if (result) { e.preventDefault(); result.focus(); }
+  }
   if (e.key === "Enter" && $("q").value.trim()) { closeSug(); openSearchPage(); $("q").blur(); }
   if (e.key === "Escape") { closeSug(); $("q").blur(); }
+});
+$("sug").addEventListener("keydown", event => {
+  if (!event.target.matches("button")) return;
+  if (event.key === "Escape") {
+    $("q").focus();
+    closeSug();
+  } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    const next = event.key === "ArrowDown" ? event.target.nextElementSibling : event.target.previousElementSibling;
+    if (next) next.focus();
+    else if (event.key === "ArrowUp") $("q").focus();
+  }
 });
 $("qx").onclick = () => { $("q").value = ""; closeSug(); $("qx").hidden = true; if (route()[0] === "search") go("home"); $("q").focus(); };
 document.addEventListener("click", e => { if (!e.target.closest(".sbox")) closeSug(); });
