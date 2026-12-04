@@ -770,34 +770,25 @@ body{background-image:none}
 #pMeta { font: 400 14px/1.35 Onest, system-ui, sans-serif; color: #d3cedb; }
 #back { border: 1px solid rgba(255,255,255,.14); background: rgba(15,17,25,.86); font: 500 22px/1 Onest, system-ui, sans-serif; }
 .player .ctrl {
-  background: linear-gradient(transparent, rgba(0,0,0,.72));
-  padding-top: 20px;
+  background: none;
+  padding-top: 12px;
   pointer-events: none;
 }
-.player-deck {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 4px 14px 10px;
-  border: 1px solid rgba(255,255,255,.14);
-  border-radius: 16px;
-  background: rgba(14,16,24,.94);
-  box-shadow: 0 12px 32px rgba(0,0,0,.35);
-  pointer-events: auto;
-}
+.player-deck { pointer-events: auto; }
+.player .ctrl .icon svg { filter: drop-shadow(0 1px 3px #000); }
+.player .time { text-shadow: 0 1px 4px #000, 0 0 8px #000; }
 .player.idle .player-deck, .player.idle #qmenu { pointer-events: none; }
 .player .ctrl .icon, .player .ctrl .pill { min-width: 44px; min-height: 44px; }
 .player .ctrl .icon:hover, .player .ctrl .pill:hover { background-color: rgba(255,255,255,.12); transform: none; }
 .player .ctrl .icon:active, .player .ctrl .pill:active { transform: scale(.96); }
-.player #pp { color: #1c1608; background: var(--gold); }
-.player #pp:hover { background: var(--gold-l); }
 .player #gear[aria-expanded=true] { color: var(--gold-l); background: rgba(255,255,255,.1); }
 .player #next { min-width: 0; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .player .seek { margin-inline: 5px; }
 .player .seek:focus-visible { border-radius: 6px; }
 .player .seek:focus-visible .knob { transform: scale(1); }
 .player #qmenu {
-  bottom: calc(100% - 12px);
-  right: max(clamp(14px,3vw,36px), calc((100% - 1200px) / 2), env(safe-area-inset-right));
+  bottom: calc(100% - 4px);
+  right: max(clamp(14px,3vw,36px), env(safe-area-inset-right));
   width: min(292px, calc(100% - 28px));
   max-height: min(420px, 52vh);
   overflow: auto;
@@ -819,10 +810,13 @@ body{background-image:none}
 .player .ctrl:has(#qmenu:not([hidden])) { z-index: 6; }
 .player:has(#qmenu:not([hidden])) :is(.skip, .upnext) { visibility: hidden; }
 @media (max-width: 700px) {
-  .player-deck { padding-inline: 8px; }
   .player #qmenu { right: max(12px, env(safe-area-inset-right)); }
 }
 @media (max-height: 480px) {
   .player #qmenu { max-height: min(220px, 48vh); }
 }
+
+/* Settings retain wheel, touch and keyboard scrolling. */
+html:has(#app > .settings), .player #qmenu { scrollbar-width: none; }
+html:has(#app > .settings)::-webkit-scrollbar, .player #qmenu::-webkit-scrollbar { display: none; }
 
