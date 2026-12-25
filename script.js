@@ -617,14 +617,22 @@ async function loadSrc(raw, autoplay) {
   try {
     const u = await resolveUrl(raw);
     if (!current()) return;
-    if (!isHlsUrl(u) || v.canPlayType("application/vnd.apple.mpegurl")) {
+    const playDirect = () => {
       v.src = u;
       if (autoplay) v.play().catch(() => {});
-      return;
+    };
+    if (!isHlsUrl(u)) { playDirect(); return; }
+    let Hls;
+    try { Hls = await getHlsLibrary(); } catch (_) {
+      if (!current()) return;
+      if (v.canPlayType("application/vnd.apple.mpegurl")) { playDirect(); return; }
+      fail("HLS unavailable"); return;
     }
-    const Hls = await getHlsLibrary();
     if (!current()) return;
-    if (!Hls.isSupported()) { fail("HLS unsupported"); return; }
+    if (!Hls.isSupported()) {
+      if (v.canPlayType("application/vnd.apple.mpegurl")) { playDirect(); return; }
+      fail("HLS unsupported"); return;
+    }
     const instance = new Hls();
     streamHls = instance;
     instance.on(Hls.Events.MANIFEST_PARSED, () => {
