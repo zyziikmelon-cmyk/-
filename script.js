@@ -83,7 +83,7 @@ function dataStamp() {
   return "данные " + (x >>> 0).toString(36).slice(0, 5);
 }
 const firstVidAll = t => t.seasons.map(se => se.episodes.map(e => fpOf(e)).join("+")).join("/");
-const fpOf = e => sourcesOf(e.video).map(x => x[1]).join("|");
+const fpOf = e => sourcesOf(e.archiveVideo || e.video).map(x => x[1]).join("|");
 const pk = (tid, s, i) => (tid === "main" ? "" : tid + ":") + s + "-" + i;
 const watched = p => !!(p && p.d && p.t / p.d > 0.95);
 const started = p => !!(p && p.d && p.t > 5);
@@ -100,12 +100,12 @@ function nextOf(t, s, i) {
 }
 function sourcesOf(video) {
   const seen = new Set(), out = [];
-  Object.entries(video || {}).filter(([, u]) => u).sort((a, b) => b[0] - a[0]).forEach(([k, u]) => { if (!seen.has(u)) { seen.add(u); out.push([k, u]); } });
+  Object.entries(video || {}).filter(([, u]) => u).sort((a, b) => a[0] === "auto" ? -1 : b[0] === "auto" ? 1 : b[0] - a[0]).forEach(([k, u]) => { if (!seen.has(u)) { seen.add(u); out.push([k, u]); } });
   return out;
 }
 function pickSrc(srcs) {
   if (cfg.quality === "max" || srcs.length < 2) return srcs[0][1];
-  const f = srcs.find(([k]) => +k <= +cfg.quality);
+  const f = srcs.find(([k]) => k !== "auto" && +k <= +cfg.quality);
   return (f || srcs[srcs.length - 1])[1];
 }
 function resumeFor(tid) {
@@ -581,15 +581,61 @@ async function resolveUrl(u) {
   } catch (e) {}
   return u;
 }
-function loadSrc(raw, autoplay) {
+let streamEpoch = 0, streamHls = null, streamLibrary = null;
+const isHlsUrl = url => /\.m3u8(?:[?#]|$)/i.test(url || "");
+function getHlsLibrary() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (!streamLibrary) {
+    streamLibrary = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/hls.js@1.7.5/dist/hls.min.js";
+      script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error("HLS"));
+      script.onerror = () => { script.remove(); reject(new Error("HLS")); };
+      document.head.append(script);
+    }).catch(err => { streamLibrary = null; throw err; });
+  }
+  return streamLibrary;
+}
+function resetStream() {
+  ++streamEpoch;
+  if (streamHls) { const instance = streamHls; streamHls = null; instance.destroy(); }
+}
+async function loadSrc(raw, autoplay) {
   const o = active;
+  if (!o) return;
   o.cur = raw; o.ready = false;
+  resetStream();
+  const token = streamEpoch;
+  const current = () => active === o && streamEpoch === token && o.cur === raw;
   $("empty").hidden = true;
-  resolveUrl(raw).then(u => {
-    if (active !== o || o.cur !== raw) return;
-    v.src = u;
-    if (autoplay) v.play().catch(() => {});
-  });
+  v.pause(); v.removeAttribute("src"); v.load();
+  const fail = code => {
+    if (!current()) return;
+    o.errAt = v.currentTime || o.resumeAt || 0;
+    o.errCode = code; showEmpty("err");
+  };
+  try {
+    const u = await resolveUrl(raw);
+    if (!current()) return;
+    if (!isHlsUrl(u) || v.canPlayType("application/vnd.apple.mpegurl")) {
+      v.src = u;
+      if (autoplay) v.play().catch(() => {});
+      return;
+    }
+    const Hls = await getHlsLibrary();
+    if (!current()) return;
+    if (!Hls.isSupported()) { fail("HLS unsupported"); return; }
+    const instance = new Hls();
+    streamHls = instance;
+    instance.on(Hls.Events.MANIFEST_PARSED, () => {
+      if (current() && streamHls === instance && autoplay) v.play().catch(() => {});
+    });
+    instance.on(Hls.Events.ERROR, (_, data) => {
+      if (!current() || streamHls !== instance || !data.fatal) return;
+      streamHls = null; instance.destroy(); fail(data.details || "HLS");
+    });
+    instance.loadSource(u); instance.attachMedia(v);
+  } catch (e) { fail("HLS"); }
 }
 function renderEmpty() {
   const err = emptyKind === "err";
@@ -618,7 +664,7 @@ function openPlayer(o) {
   $("next").hidden = !o.next;
   $("skip").hidden = true;
   v.pause();
-  if (!o.srcs.length) { v.removeAttribute("src"); v.load(); showEmpty("none"); updateUI(); poke(); return; }
+  if (!o.srcs.length) { resetStream(); v.removeAttribute("src"); v.load(); showEmpty("none"); updateUI(); poke(); return; }
   const sv = o.id && prog[o.id];
   o.resumeAt = sv && sv.d && sv.t > 2 && sv.t < sv.d - 5 ? sv.t : 0;
   loadSrc(pickSrc(o.srcs), true);
@@ -661,7 +707,7 @@ function resetPlayerUI() {
   menuOpen = false;
 }
 function closePlayer() {
-  saveProgress(true); hideUpNext(); closeMenu(); v.pause(); resetPlayerUI();
+  saveProgress(true); hideUpNext(); closeMenu(); v.pause(); resetStream(); resetPlayerUI();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   v.removeAttribute("src"); v.load();
   $("player").hidden = true;
@@ -760,7 +806,7 @@ function openMenu() {
   };
   const dk = a && a.dubs ? Object.keys(a.dubs).filter(k => sourcesOf(a.dubs[k]).length) : [];
   if (dk.length > 1) add(L().dub, dk.map(k => [L().dubNames[k] || k.toUpperCase(), k === a.dubKey, () => switchDub(k)]));
-  if (a && a.srcs && a.srcs.length >= 1) add(L().quality, a.srcs.map(([k, u]) => [isNaN(k) ? k : k + "p", u === a.cur, () => switchSrc(u)]));
+  if (a && a.srcs && a.srcs.length >= 1) add(L().quality, a.srcs.map(([k, u]) => [k === "auto" ? (lang === "ru" ? "Авто" : "Auto") : isNaN(k) ? k : k + "p", u === a.cur, () => switchSrc(u)]));
   add(L().speed, [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => [r === 1 ? L().normal : r + "x", rate === r, () => { rate = r; v.playbackRate = r; }]), true);
   if (a && a.cur) add(L().author, [[L().authorTool, null, () => openAuthor()]]);
   m.hidden = false;
@@ -791,7 +837,7 @@ v.addEventListener("seeking", () => { lastSeekAt = Date.now(); });
 v.addEventListener("waiting", () => {
   if (!active || !v.getAttribute("src")) return;
   clearTimeout(spinT); spinT = setTimeout(() => { $("spin").hidden = false; }, 350);
-  if (Date.now() - lastSeekAt < 4000) return;
+  if (isHlsUrl(active.cur) || Date.now() - lastSeekAt < 4000) return;
   const now = Date.now(); stalls = stalls.filter(x => now - x < 40000); stalls.push(now);
   if (stalls.length >= 3 && active.srcs) {
     const i = active.srcs.findIndex(([, u]) => u === active.cur);
