@@ -31,16 +31,16 @@ const SEASONS = [
   {
     trailer: "videos/trailer.mp4",
     episodes: [
-      { title: { ru: "За десять дней до Нового года", en: "Ten Days Before New Year" }, release: "2026-12-21", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} },
-      { title: { ru: "Скоро", en: "Coming soon" }, release: "", poster: "", video: {} }
+      { title: { ru: "Не мой день", en: "Not My Day" }, desc: { ru: "Егор проводит обычный день в городе. Во время прогулки он случайно слышит разговор, который ему не предназначался.", en: "Egor spends an ordinary day in town. While out for a walk, he accidentally overhears a conversation he was not meant to hear." }, minutes: 8.33, release: "2026-12-25", poster: "posters/s2ep1.jpg", video: { "240": "https://archive.org/details/tyuryaga-s-02-e-01-final-240p", "720": "https://archive.org/details/tyuryaga-s-02-e-01-final-720p", "1080": "https://archive.org/details/tyuryaga-s-02-e-01-final-1080p" } },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-26", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-27", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-27", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-28", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-28", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-29", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-29", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-30", poster: "", video: {} },
+      { title: { ru: "Скоро", en: "Coming soon" }, release: "2026-12-30", poster: "", video: {} }
     ]
   },
   {

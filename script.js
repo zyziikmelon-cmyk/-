@@ -165,8 +165,10 @@ function epCard(t, si, i) {
   if (upcoming) {
     thumb.classList.add("upcoming-thumb");
     const date = e.release ? new Date(e.release + "T12:00:00") : null;
-    const label = date ? new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "long" }).format(date) : "";
-    thumb.append(h("span", { class: "upcoming-label" }, i === 0 && si === 1 ? label : (lang === "ru" ? "Скоро" : "Coming soon")));
+    const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    const isTomorrow = date && date.toDateString() === tomorrow.toDateString();
+    const label = isTomorrow ? (lang === "ru" ? "Завтра" : "Tomorrow") : date ? new Intl.DateTimeFormat(lang === "ru" ? "ru-RU" : "en-US", { day: "numeric", month: "long" }).format(date) : "";
+    thumb.append(h("span", { class: "upcoming-label" }, label || (lang === "ru" ? "Скоро" : "Coming soon")));
   }
   const result = card(thumb, (i + 1) + " " + L().ep + ": " + tr(e.title), upcoming ? "" : tr(e.desc), upcoming ? () => {} : () => playEpisode(t.id, si, i), i * 60);
   if (upcoming) { result.classList.add("upcoming-card"); result.removeAttribute("tabindex"); result.onclick = null; result.onkeydown = null; }
