@@ -121,8 +121,8 @@ function resumeFor(tid) {
 }
 function resumeLine(t) {
   const r = resumeFor(t.id);
-  const where = t.kind === "movie" ? "" : L().season + " " + (r.s + 1) + " · " + (r.i + 1) + " " + L().ep;
-  return [where, started(r.p) ? leftText(r.p) : ""].filter(Boolean).join(" · ");
+  const where = t.kind === "movie" ? "" : L().season + " " + (r.s + 1) + ", " + (r.i + 1) + " " + L().ep;
+  return [where, started(r.p) ? leftText(r.p) : ""].filter(Boolean).join(", ");
 }
 function toggleFav(id) {
   const k = fav.indexOf(id);
@@ -151,7 +151,7 @@ function card(th, title, sub, fn, delay) {
 }
 const kindLabel = t => (t.kind === "movie" ? L().kMovie : L().kSeries);
 const isNewT = t => Date.now() - Date.parse(t.added) < 30 * 864e5 && Date.now() >= Date.parse(t.added);
-const titleCard = (t, o = {}) => card(mkThumb({ poster: t.poster, vid: firstVid(t), badge: kindLabel(t), rank: o.rank, isNew: isNewT(t) }), tr(t.title), [t.year, tr(t.genre)].filter(Boolean).join(" · "), () => go("title-" + t.id));
+const titleCard = (t, o = {}) => card(mkThumb({ poster: t.poster, vid: firstVid(t), badge: kindLabel(t), rank: o.rank, isNew: isNewT(t) }), tr(t.title), [t.year, tr(t.genre)].filter(Boolean).join(", "), () => go("title-" + t.id));
 function contCard(t) {
   const r = resumeFor(t.id);
   return card(mkThumb({ poster: t.poster, vid: firstVid(t), badge: kindLabel(t), p: r.p, meta: started(r.p) ? leftText(r.p) : "" }), tr(t.title), resumeLine(t), () => playResume(t.id));
@@ -188,8 +188,24 @@ const row = (title, cards, cls) => {
   return h("section", { class: "row " + (cls || "") }, h("h2", null, title), railWrap(h("div", { class: "scroller" }, cards)));
 };
 const grid = list => h("div", { class: "grid" }, list);
-let popId = "";
-const favBtn = t => { const on = fav.includes(t.id); return h("button", { class: "btn fav" + (on ? " on" : "") + (popId === t.id ? (on ? " pop" : " unpop") : ""), type: "button", onclick: () => { toggleFav(t.id); popId = t.id; render(); popId = ""; } }, h("span", { class: "h" }, on ? "♥" : "♡"), " " + (on ? L().inFav : L().addFav)); };
+function changeFavorite(t) {
+  toggleFav(t.id);
+  document.querySelectorAll("[data-favorite]").forEach(button => {
+    if (button.dataset.favorite !== t.id) return;
+    const replacement = button.classList.contains("ibtn") ? favIcon(t, fav.includes(t.id)) : favBtn(t);
+    const focused = document.activeElement === button;
+    replacement.classList.add(fav.includes(t.id) ? "pop" : "unpop");
+    button.replaceWith(replacement);
+    if (focused) replacement.focus({ preventScroll: true });
+  });
+  const shelf = $("home-favorites");
+  if (shelf) shelf.replaceChildren(...[].concat(favoriteShelf()).filter(Boolean));
+}
+function favoriteShelf() { return row(L().favRow, fav.map(T).filter(Boolean).map(t => titleCard(t))); }
+const favBtn = t => {
+  const on = fav.includes(t.id);
+  return h("button", { class: "btn fav" + (on ? " on" : ""), type: "button", "data-favorite": t.id, "aria-pressed": on, onclick: () => changeFavorite(t) }, h("span", { class: "h" }, on ? "♥" : "♡"), " " + (on ? L().inFav : L().addFav));
+};
 /* ---------- оценки ---------- */
 const RATE_API = "https://abacus.jasoncameron.dev", RATE_NS = "fidorium-zyziik";
 const rateCache = {};
@@ -237,8 +253,9 @@ function ratePanel(t) {
   return h("div", { class: "ratep" }, big, h("div", { class: "rq" }, h("b", null, L().howRate), sub), btns);
 }
 function favIcon(t, on) {
-  const b = iconBtn(on ? SVG.heart : SVG.heartO, on ? L().inFav : L().toFav, () => { toggleFav(t.id); popId = t.id; render(); popId = ""; }, on);
-  if (popId === t.id) b.classList.add(on ? "pop" : "unpop");
+  const b = iconBtn(on ? SVG.heart : SVG.heartO, on ? L().inFav : L().toFav, () => changeFavorite(t), on);
+  b.dataset.favorite = t.id;
+  b.setAttribute("aria-pressed", String(on));
   return b;
 }
 function detailHero(t) {
@@ -250,16 +267,17 @@ function detailHero(t) {
   const meta2 = [tr(t.genre) !== kindLabel(t) ? tr(t.genre) : "", t.country ? tr(t.country) : ""].filter(Boolean);
   const play = h("button", { class: "bigplay", type: "button", onclick: () => playResume(t.id) }, h("span", { class: "pi" }), r.fresh ? L().play : L().resume);
   play.firstChild.innerHTML = SVG.play;
-  const tb = h("button", { class: "ghost", type: "button", onclick: () => trl ? playTrailer(t.id) : toast(L().noTrailer) }, h("span", { class: "pi" }), L().trailer);
+  const tb = h("button", { class: "ghost", type: "button", "data-season-trailer": "", onclick: () => playTrailer(t.id) }, h("span", { class: "pi" }), L().trailer);
   tb.firstChild.innerHTML = SVG.film;
   const crumbs = h("nav", { class: "crumbs" }, h("a", { href: "#home" }, L().home), h("i", null, "›"), h("a", { href: t.kind === "series" ? "#series" : "#movies" }, t.kind === "series" ? L().series : L().movies), h("i", null, "›"), h("span", null, tr(t.title)));
-  const bp = h("button", { class: "hbig", type: "button", "aria-label": L().trailer, onclick: () => trl ? playTrailer(t.id) : toast(L().noTrailer) }); bp.innerHTML = SVG.play;
+  const bp = h("button", { class: "hbig", type: "button", "aria-label": L().trailer, "data-season-trailer": "", onclick: () => playTrailer(t.id) }); bp.innerHTML = SVG.play;
+  bp.hidden = tb.hidden = !trl;
   const on = fav.includes(t.id);
-  return h("section", { class: "hero detail" }, bg, trl ? bp : null, crumbs, h("div", { class: "hero-in" },
+  return h("section", { class: "hero detail" }, bg, bp, crumbs, h("div", { class: "hero-in" },
     h("h1", null, tr(t.title)), h("p", { class: "lead" }, tr(t.desc)),
     h("div", { class: "dmeta" }, scoreChip(t), meta.map(m => h("span", null, m))),
-    meta2.length ? h("div", { class: "dmeta2" }, meta2.join(" · ")) : null,
-    h("div", { class: "actions" }, play, trl ? tb : null,
+    meta2.length ? h("div", { class: "dmeta2" }, meta2.join(", ")) : null,
+    h("div", { class: "actions" }, play, tb,
       favIcon(t, on), shareBtn(t)),
     r.fresh ? null : h("p", { class: "rinfo" }, resumeLine(t))));
 }
@@ -328,7 +346,7 @@ function hero(t, detail) {
   if (t.poster) bg.style.backgroundImage = 'url("' + t.poster + '")'; else bg.append(h("b", { class: "hero-mark" }, "F"));
   const tr1 = detail && t.seasons[tSeason] && t.seasons[tSeason].trailer;
   return h("section", { class: "hero" }, bg, h("div", { class: "hero-in" },
-    h("p", { class: "kicker" }, detail ? [kindLabel(t), t.year, tr(t.genre) !== kindLabel(t) ? tr(t.genre) : "", t.kind === "series" ? t.seasons.length + " " + L().seasonsN : ""].filter(Boolean).join(" · ") : L().kicker),
+    h("p", { class: "kicker" }, detail ? [kindLabel(t), t.year, tr(t.genre) !== kindLabel(t) ? tr(t.genre) : "", t.kind === "series" ? t.seasons.length + " " + L().seasonsN : ""].filter(Boolean).join(", ") : L().kicker),
     h("h1", null, tr(t.title)), h("p", { class: "lead" }, tr(t.desc)),
     h("div", { class: "actions" },
       h("button", { class: "btn main", type: "button", onclick: () => playResume(t.id) }, r.fresh ? L().play : L().resume),
@@ -383,7 +401,7 @@ function viewHome() {
   const feat = tops[0] || byNew(TITLES)[0];
   const cont = Object.keys(lasts).map(T).filter(t => t && !resumeFor(t.id).fresh).sort((a, b) => lasts[b.id].ts - lasts[a.id].ts);
   const feats = []; [...tops, ...byNew(TITLES)].forEach(t => { if (feats.length < 4 && !feats.includes(t)) feats.push(t); });
-  return [carousel(feats.length ? feats : [feat]), row(L().cont, cont.map(contCard)), row(L().favRow, fav.map(T).filter(Boolean).map(t => titleCard(t))),
+  return [carousel(feats.length ? feats : [feat]), row(L().cont, cont.map(contCard)), h("div", { id: "home-favorites" }, favoriteShelf()),
     row(L().topRow, tops.map((t, i) => titleCard(t, { rank: i + 1 })), "toprow"),
     h("section", { class: "row" }, h("h2", null, L().allRow), grid(byNew(TITLES).map(t => titleCard(t))))];
 }
@@ -393,7 +411,7 @@ function collectionCards(list) {
   const thumb = mkThumb({ poster: t.poster, vid: firstVid(t) });
   return h("a", { class: "collection-feature", href: "#title-" + t.id }, thumb,
     h("div", { class: "collection-copy" },
-      h("p", { class: "collection-meta" }, [t.year, tr(t.genre)].filter(Boolean).join(" · ")),
+      h("p", { class: "collection-meta" }, [t.year, tr(t.genre)].filter(Boolean).join(", ")),
       h("h2", null, tr(t.title)), h("p", null, tr(t.desc)),
       h("span", { class: "collection-link" }, L().more, h("span", { "aria-hidden": "true" }, "→"))));
 }
@@ -414,31 +432,71 @@ function viewSearch() {
 }
 const vcol = list => h("div", { class: "vlist" }, list);
 const hrail = list => railWrap(h("div", { class: "scroller eprail" }, list));
-let ddOpen = false;
 function epView(t) {
-  const mode = ["rail", "grid", "all"].includes(cfg.epMode) ? cfg.epMode : "rail";
-  const mk = si => t.seasons[si].episodes.map((e, i) => epCard(t, si, i));
   const names = { rail: L().vRail, grid: L().vGrid, all: L().vAll };
-  const setMode = k => { cfg.epMode = k; ddOpen = false; saveAll(); render(true); };
-  const chev = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const dd = h("button", { class: "dd" + (ddOpen ? " open" : ""), type: "button", "aria-expanded": ddOpen, onclick: e => { e.stopPropagation(); ddOpen = !ddOpen; render(true); } }, names[mode], h("i"));
-  dd.lastChild.innerHTML = chev;
-  const menu = ddOpen ? h("div", { class: "ddm" }, ["rail", "grid", "all"].map(k => h("button", { type: "button", class: k === mode ? "on" : "", onclick: e => { e.stopPropagation(); setMode(k); } }, names[k]))) : null;
-  const head = h("div", { class: "eph" }, h("h2", null, L().seasons), h("div", { class: "ddw" }, dd, menu));
-  const body = [];
-  if (mode === "all") {
-    t.seasons.forEach((s, si) => {
-      const ready = s.episodes.some(e => sourcesOf(e.video).length);
-      body.push(h("div", { class: "sblock" + (ready ? "" : " soon") }, h("h3", { class: "stitle" }, (si + 1) + " " + L().seasonW, ready ? null : h("span", null, L().soon)), grid(mk(si))));
-    });
-  } else {
-    if (t.seasons.length > 1) body.push(h("div", { class: "seasons" }, t.seasons.map((s, i) => h("button", { type: "button", "aria-pressed": i === tSeason, onclick: () => { tSeason = i; render(true); } }, i === tSeason ? (i + 1) + " " + L().seasonW : String(i + 1)))));
-    const ready = t.seasons[tSeason].episodes.some(e => sourcesOf(e.video).length);
-    body.push(mode === "grid" ? grid(mk(tSeason)) : hrail(mk(tSeason)));
+  let mode = Object.prototype.hasOwnProperty.call(names, cfg.epMode) ? cfg.epMode : "rail";
+  const cache = new Map();
+  const body = h("div", { class: "epbody" });
+  const feed = h("div", { class: "epfeed" });
+  const seasonButtons = t.seasons.map((_, i) => h("button", { type: "button", onclick: () => {
+    if (tSeason === i) return;
+    tSeason = i;
+    document.querySelectorAll(".hero.detail [data-season-trailer]").forEach(button => { button.hidden = !t.seasons[i].trailer; });
+    updateFeed();
+  } }));
+  const seasons = h("div", { class: "seasons" }, seasonButtons);
+  const dd = h("button", { class: "dd", type: "button", "aria-expanded": "false" }, h("span", null, names[mode]), h("i"));
+  dd.lastChild.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const menu = h("div", { class: "ddm", hidden: true });
+  const layoutButtons = Object.keys(names).map(key => h("button", { type: "button", onclick: () => {
+    mode = cfg.epMode = key;
+    saveAll();
+    dd.firstChild.textContent = names[key];
+    setMenu(false);
+    dd.focus({ preventScroll: true });
+    updateFeed();
+  } }, names[key]));
+  menu.append(...layoutButtons);
+  function setMenu(open) {
+    menu.hidden = !open;
+    dd.classList.toggle("open", open);
+    dd.setAttribute("aria-expanded", String(open));
   }
-  return h("div", { class: "epview" }, head, body);
+  dd.onclick = () => setMenu(menu.hidden);
+  const wrap = h("div", { class: "ddw" }, dd, menu);
+  wrap.onkeydown = event => {
+    if (event.key === "Escape" && !menu.hidden) { setMenu(false); dd.focus({ preventScroll: true }); }
+  };
+  function updateFeed() {
+    seasons.hidden = mode === "all" || seasonButtons.length < 2;
+    seasonButtons.forEach((button, i) => {
+      button.setAttribute("aria-pressed", String(i === tSeason));
+      button.textContent = i === tSeason ? (i + 1) + " " + L().seasonW : String(i + 1);
+    });
+    layoutButtons.forEach((button, i) => button.classList.toggle("on", Object.keys(names)[i] === mode));
+    const key = mode === "all" ? mode : mode + tSeason;
+    if (!cache.has(key)) {
+      const cards = si => t.seasons[si].episodes.map((_, i) => epCard(t, si, i));
+      const content = mode === "all" ? h("div", null, t.seasons.map((season, i) => {
+        const ready = season.episodes.some(e => sourcesOf(e.video).length);
+        return h("div", { class: "sblock" + (ready ? "" : " soon") }, h("h3", { class: "stitle" }, (i + 1) + " " + L().seasonW, ready ? null : h("span", null, L().soon)), grid(cards(i)));
+      })) : mode === "grid" ? grid(cards(tSeason)) : hrail(cards(tSeason));
+      cache.set(key, content);
+    }
+    const previous = feed.querySelector(".scroller");
+    if (previous) previous.dataset.offset = previous.scrollLeft;
+    feed.replaceChildren(cache.get(key));
+    const rail = feed.querySelector(".scroller");
+    if (rail && rail.dataset.offset) rail.scrollLeft = Number(rail.dataset.offset);
+  }
+  body.append(seasons, feed);
+  updateFeed();
+  return h("div", { class: "epview" }, h("div", { class: "eph" }, h("h2", null, L().seasons), wrap), body);
 }
-document.addEventListener("click", () => { if (ddOpen) { ddOpen = false; const m = document.querySelector(".ddm"); if (m) m.remove(); const d = document.querySelector(".dd"); if (d) { d.classList.remove("open"); d.setAttribute("aria-expanded", "false"); } } });
+document.addEventListener("click", event => {
+  const dropdown = document.querySelector(".epview .dd[aria-expanded=true]");
+  if (dropdown && !dropdown.parentElement.contains(event.target)) dropdown.click();
+});
 function viewTitle(id) {
   const t = T(id);
   if (!t) return h("section", { class: "page" }, h("p", { class: "none" }, L().noList));
@@ -513,6 +571,7 @@ let lastKey = null;
 function render(anim) {
   document.documentElement.lang = lang;
   document.title = SITE_TITLE;
+  syncSpeed();
   const playerLabels = lang === "ru"
     ? { back: "Закрыть плеер", b10: "Назад на 10 секунд", f10: "Вперёд на 10 секунд", gear: "Настройки видео", fs: "Полный экран", seek: "Перемотка", vol: "Громкость", mute: "Звук" }
     : { back: "Close player", b10: "Back 10 seconds", f10: "Forward 10 seconds", gear: "Video settings", fs: "Fullscreen", seek: "Seek", vol: "Volume", mute: "Sound" };
@@ -657,7 +716,7 @@ function openPlayer(o) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   saveProgress(true);
   hideUpNext(); closeMenu(); resetPlayerUI();
-  active = o; o.ready = false; rate = cfg.speed || 1;
+  active = o; o.ready = false; rate = cfg.speed || 1; syncSpeed();
   document.body.style.overflow = "hidden";
   $("player").hidden = false;
   $("pTitle").textContent = o.title;
@@ -685,7 +744,7 @@ function playEpisode(tid, s, i) {
   store.set("lasts", lasts);
   openPlayer({
     tid, id: pk(tid, s, i), fp: fpOf(e),
-    title: tr(t.title) + (t.kind === "movie" ? "" : " · " + L().season + " " + (s + 1) + ": " + (i + 1) + " " + L().ep),
+    title: tr(t.title) + (t.kind === "movie" ? "" : ", " + L().season + " " + (s + 1) + ": " + (i + 1) + " " + L().ep),
     subtitle: t.kind === "series" ? tr(e.title) : "",
     dubs: Object.assign({ ru: e.video }, e.dub || {}),
     intro: e.intro || t.seasons[s].intro || null,
@@ -725,7 +784,7 @@ function closePlayer() {
 }
 function showUpNext(n) {
   const t = T(active.tid), e = t.seasons[n.s].episodes[n.i];
-  $("unTitle").textContent = L().season + " " + (n.s + 1) + " · " + (n.i + 1) + " " + L().ep + ": " + tr(e.title);
+  $("unTitle").textContent = L().season + " " + (n.s + 1) + ", " + (n.i + 1) + " " + L().ep + ": " + tr(e.title);
   $("unBar").style.transform = "scaleX(0)";
   $("upnext").hidden = false; $("skip").hidden = true;
 }
@@ -794,36 +853,69 @@ function switchDub(k) {
   cfg.dub = k; saveAll();
   switchSrc(pickSrc(active.srcs));
 }
+const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+function speedLabel(value) { return value.toLocaleString(lang === "ru" ? "ru-RU" : "en-US") + "×"; }
+function syncSpeed() {
+  $("speedValue").textContent = speedLabel(rate);
+  $("speedBtn").setAttribute("aria-label", L().speed + ": " + speedLabel(rate));
+}
 function closeMenu(restoreFocus = false) {
-  $("qmenu").hidden = true;
+  const trigger = menuOpen === "speedMenu" ? $("speedBtn") : $("gear");
+  $("qmenu").hidden = $("speedMenu").hidden = true;
   $("gear").setAttribute("aria-expanded", "false");
+  $("speedBtn").setAttribute("aria-expanded", "false");
   menuOpen = false;
-  if (restoreFocus) $("gear").focus({ preventScroll: true });
+  if (restoreFocus) trigger.focus({ preventScroll: true });
+}
+function menuGroup(title, items, compact = false) {
+  return h("div", { class: compact ? "menu-group compact" : "menu-group", role: "group", "aria-label": title },
+    h("div", { class: "mh" }, title), items.map(([label, selected, action]) => {
+      const button = h("button", { type: "button", onclick: () => { action(); closeMenu(true); poke(); } }, label);
+      if (typeof selected === "boolean") button.setAttribute("aria-pressed", String(selected));
+      return button;
+    }));
+}
+function showPlayerMenu(id, trigger) {
+  const menu = $(id);
+  menu.hidden = false;
+  menuOpen = id;
+  trigger.setAttribute("aria-expanded", "true");
+  const firstOption = menu.querySelector("[aria-pressed=true], button");
+  if (firstOption) firstOption.focus({ preventScroll: true });
+  poke();
+}
+function subtitleOptions() {
+  const title = lang === "ru" ? "Субтитры" : "Subtitles";
+  const tracks = Array.from(v.textTracks || []).filter(track => track.kind === "subtitles" || track.kind === "captions");
+  if (!tracks.length) return h("div", { class: "menu-group" }, h("div", { class: "mh" }, title),
+    h("p", { class: "menu-note", role: "status" }, lang === "ru" ? "Недоступны для этого видео" : "Unavailable for this video"));
+  const select = chosen => tracks.forEach(track => { track.mode = track === chosen ? "showing" : "disabled"; });
+  return menuGroup(title, [[lang === "ru" ? "Выкл." : "Off", !tracks.some(track => track.mode === "showing"), () => select(null)],
+    ...tracks.map((track, i) => [track.label || track.language || title + " " + (i + 1), track.mode === "showing", () => select(track)])]);
+}
+function updateSubtitleOptions() {
+  const section = $("subtitleOptions");
+  if (menuOpen === "qmenu" && section) section.replaceChildren(subtitleOptions());
 }
 function openMenu() {
   const m = $("qmenu"), a = active;
   m.replaceChildren();
-  const add = (title, items, compact = false) => {
-    const group = h("div", { class: compact ? "menu-group compact" : "menu-group", role: "group", "aria-label": title }, h("div", { class: "mh" }, title));
-    items.forEach(([label, selected, action]) => {
-      const button = h("button", { type: "button", onclick: () => { action(); closeMenu(true); poke(); } }, label);
-      if (typeof selected === "boolean") button.setAttribute("aria-pressed", String(selected));
-      group.append(button);
-    });
-    m.append(group);
-  };
   const dk = a && a.dubs ? Object.keys(a.dubs).filter(k => sourcesOf(a.dubs[k]).length) : [];
-  if (dk.length > 1) add(L().dub, dk.map(k => [L().dubNames[k] || k.toUpperCase(), k === a.dubKey, () => switchDub(k)]));
-  if (a && a.srcs && a.srcs.length >= 1) add(L().quality, a.srcs.map(([k, u]) => [k === "auto" ? (lang === "ru" ? "Авто" : "Auto") : isNaN(k) ? k : k + "p", u === a.cur, () => switchSrc(u)]));
-  add(L().speed, [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map(r => [r === 1 ? L().normal : r + "x", rate === r, () => { rate = r; v.playbackRate = r; }]), true);
-  if (a && a.cur) add(L().author, [[L().authorTool, null, () => openAuthor()]]);
-  m.hidden = false;
-  $("gear").setAttribute("aria-expanded", "true");
-  menuOpen = true;
-  const firstOption = m.querySelector("button");
-  if (firstOption) firstOption.focus({ preventScroll: true });
-  poke();
+  if (dk.length > 1) m.append(menuGroup(L().dub, dk.map(k => [L().dubNames[k] || k.toUpperCase(), k === a.dubKey, () => switchDub(k)])));
+  if (a && a.srcs && a.srcs.length) m.append(menuGroup(L().quality, a.srcs.map(([k, u]) => [k === "auto" ? (lang === "ru" ? "Авто" : "Auto") : isNaN(k) ? k : k + "p", u === a.cur, () => switchSrc(u)])));
+  m.append(h("div", { id: "subtitleOptions" }, subtitleOptions()));
+  if (a && a.cur) m.append(menuGroup(L().author, [[L().authorTool, null, openAuthor]]));
+  showPlayerMenu("qmenu", $("gear"));
 }
+function openSpeedMenu() {
+  $("speedMenu").replaceChildren(menuGroup(L().speed, speeds.map(value => [speedLabel(value), rate === value, () => {
+    rate = value;
+    v.playbackRate = value;
+    syncSpeed();
+  }]), true));
+  showPlayerMenu("speedMenu", $("speedBtn"));
+}
+if (v.textTracks) ["addtrack", "removetrack"].forEach(event => v.textTracks.addEventListener(event, updateSubtitleOptions));
 
 v.addEventListener("loadedmetadata", () => {
   if (!active) return;
@@ -878,7 +970,7 @@ pl.addEventListener("pointerdown", () => { wasIdle = pl.classList.contains("idle
 ["mousemove", "pointerdown", "touchstart"].forEach(ev => pl.addEventListener(ev, poke, { passive: true }));
 pl.addEventListener("focusin", poke);
 pl.addEventListener("click", event => {
-  if (menuOpen && !event.target.closest("#gear, #qmenu")) { closeMenu(); poke(); }
+  if (menuOpen && !event.target.closest("#gear, #qmenu, .speed-wrap")) { closeMenu(); poke(); }
 });
 const seek = $("seek");
 function seekAt(ev) {
@@ -925,7 +1017,18 @@ $("f10").onclick = () => skipBy(10);
 $("mute").onclick = () => { v.muted = !v.muted; };
 $("vol").oninput = () => { v.volume = +$("vol").value; v.muted = v.volume === 0; };
 $("fs").onclick = toggleFS;
-$("gear").onclick = () => { if (menuOpen) { closeMenu(); poke(); } else openMenu(); };
+$("gear").onclick = () => {
+  const wasOpen = menuOpen === "qmenu";
+  closeMenu();
+  if (!wasOpen) openMenu();
+  else poke();
+};
+$("speedBtn").onclick = () => {
+  const wasOpen = menuOpen === "speedMenu";
+  closeMenu();
+  if (!wasOpen) openSpeedMenu();
+  else poke();
+};
 $("next").onclick = () => active && active.next && active.next();
 $("skip").onclick = () => {
   if (!active) return;
@@ -965,7 +1068,7 @@ function sugRender() {
   box.replaceChildren(...(res.length ? res.map(t => {
     const th = h("span", { class: "sth" });
     if (t.poster) th.style.backgroundImage = 'url("' + t.poster + '")';
-    return h("button", { type: "button", class: "sitem", onclick: () => { closeSug(); go("title-" + t.id); } }, th, h("span", null, h("b", null, tr(t.title)), h("small", null, [kindLabel(t), t.year].filter(Boolean).join(" · "))));
+    return h("button", { type: "button", class: "sitem", onclick: () => { closeSug(); go("title-" + t.id); } }, th, h("span", null, h("b", null, tr(t.title)), h("small", null, [kindLabel(t), t.year].filter(Boolean).join(", "))));
   }).concat(h("button", { type: "button", class: "sitem all", onclick: () => { closeSug(); openSearchPage(); } }, L().seeAll)) : [h("div", { class: "snone" }, L().noFind)]));
   box.hidden = false;
 }
@@ -1046,5 +1149,6 @@ $("aCopy").onclick = () => { const o = $("aOut"); o.select(); try { navigator.cl
 
 // шапка слегка уплотняется и получает тень при прокрутке
 (function () { const top = document.querySelector(".top"); if (!top) return; let on = false; const f = () => { const s = window.scrollY > 24; if (s !== on) { on = s; top.classList.toggle("scrolled", s); } }; window.addEventListener("scroll", f, { passive: true }); f(); })();
+
 
 

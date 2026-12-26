@@ -253,7 +253,6 @@ kbd{font:500 12px/1 ui-monospace,monospace;color:var(--text);background:var(--pa
 .hero.detail h1{font-size:clamp(40px,6vw,72px);line-height:1.04;margin-bottom:16px}
 .hero.detail .lead{max-width:640px;font-size:clamp(16px,1.5vw,19px);color:rgba(239,234,223,.88);display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .dmeta{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;margin:26px 0 6px;font-weight:700;font-size:18px}
-.dmeta span:not(.score)+span:before,.dmeta .score+span:before{content:"·";margin-right:14px;color:var(--mute);font-weight:400}
 .dmeta2{font-weight:700;font-size:17px;margin-bottom:22px;color:var(--text)}
 .score{font-weight:800;font-size:19px}.score.good,.big.good{color:#5ee0a0}.score.mid,.big.mid{color:var(--gold)}.score.bad,.big.bad{color:#ff6b6b}.score[hidden]{display:none}
 .hero.detail .actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:18px}
@@ -789,7 +788,7 @@ body{background-image:none}
 .player #qmenu {
   bottom: calc(100% - 4px);
   right: max(clamp(14px,3vw,36px), env(safe-area-inset-right));
-  width: min(292px, calc(100% - 28px));
+  width: min(238px, calc(100% - 28px));
   max-height: min(420px, 52vh);
   overflow: auto;
   overscroll-behavior: contain;
@@ -819,4 +818,30 @@ body{background-image:none}
 /* Settings retain wheel, touch and keyboard scrolling. */
 html:has(#app > .settings), .player #qmenu { scrollbar-width: none; }
 html:has(#app > .settings)::-webkit-scrollbar, .player #qmenu::-webkit-scrollbar { display: none; }
+
+
+.speed-wrap { position: relative; }
+.player #speedBtn { display: flex; align-items: center; gap: 5px; }
+.player #speedBtn[aria-expanded=true] { color: var(--gold-l); }
+.player #speedMenu {
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 0;
+  width: 144px;
+  max-height: 48vh;
+  overflow: auto;
+  scrollbar-width: none;
+}
+.player #speedMenu button { min-height: 44px; }
+.player #speedMenu button[aria-pressed=true] { color: var(--gold-l); background: rgba(255,255,255,.08); }
+.player #speedMenu button:focus-visible { outline-offset: -2px; }
+.player .ctrl:has(#speedMenu:not([hidden])) { z-index: 6; }
+.player:has(#speedMenu:not([hidden])) :is(.skip, .upnext) { visibility: hidden; }
+#subtitleOptions .menu-group { margin-top: 8px; border-top: 1px solid rgba(255,255,255,.12); padding-top: 8px; }
+.menu-note { padding: 4px 10px 8px; color: var(--mute); font-size: 13px; }
+@media (max-width: 530px) and (orientation: portrait) {
+  #time { grid-column: 1 / 3; }
+  .player .speed-wrap { grid-area: 1 / 3 / 2 / 4; }
+  .player #speedBtn { padding-inline: 5px; }
+}
 
