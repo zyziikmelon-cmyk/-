@@ -883,7 +883,7 @@ function showPlayerMenu(id, trigger) {
 function installCaptions(item) {
   v.querySelectorAll("track[data-fidorium]").forEach(track => track.remove());
   const generated = typeof FIDORIUM_CAPTIONS !== "undefined" ? FIDORIUM_CAPTIONS[item.captionKey] || [] : [];
-  [...(item.captions || []), ...(item.dubKey === "ru" ? generated : [])].forEach(data => {
+  [...(item.captions || []), ...(item.dubKey === "ru" ? generated.filter(data => !data.sources || data.sources.includes(item.cur)) : [])].forEach(data => {
     if (!data.src || !data.srclang) return;
     const track = h("track", { kind: "subtitles", src: data.src, srclang: data.srclang, label: data.label || data.srclang, "data-fidorium": "" });
     track.onload = () => {
