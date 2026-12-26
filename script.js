@@ -42,7 +42,7 @@ const firstPoster = ss => { for (const s of ss) for (const e of s.episodes) if (
 const TITLES = [Object.assign({ id: "main", kind: "series", title: SERIES_TITLE, desc: SERIES_DESC, genre: { ru: "Сериал", en: "Series" }, year: 2026, added: "2026-11-04", poster: (typeof SERIES_POSTER === "string" && SERIES_POSTER) || firstPoster(SEASONS), seasons: SEASONS }, META)]
   .concat(EXTRA.map(t => {
     const x = Object.assign({ genre: "", year: "", added: "2000-01-01" }, t);
-    if (t.video) { x.kind = "movie"; x.seasons = [{ trailer: t.trailer || "", episodes: [{ title: t.title, desc: t.desc, video: t.video, dub: t.dub, intro: t.intro, poster: t.poster, minutes: t.minutes }] }]; }
+    if (t.video) { x.kind = "movie"; x.seasons = [{ trailer: t.trailer || "", episodes: [{ title: t.title, desc: t.desc, video: t.video, dub: t.dub, intro: t.intro, poster: t.poster, minutes: t.minutes, subtitles: t.subtitles }] }]; }
     else x.kind = "series";
     if (!x.poster) x.poster = firstPoster(x.seasons);
     return x;
@@ -571,7 +571,7 @@ let lastKey = null;
 function render(anim) {
   document.documentElement.lang = lang;
   document.title = SITE_TITLE;
-  syncSpeed();
+ 
   const playerLabels = lang === "ru"
     ? { back: "Закрыть плеер", b10: "Назад на 10 секунд", f10: "Вперёд на 10 секунд", gear: "Настройки видео", fs: "Полный экран", seek: "Перемотка", vol: "Громкость", mute: "Звук" }
     : { back: "Close player", b10: "Back 10 seconds", f10: "Forward 10 seconds", gear: "Video settings", fs: "Fullscreen", seek: "Seek", vol: "Volume", mute: "Sound" };
@@ -664,6 +664,7 @@ async function loadSrc(raw, autoplay) {
   if (!o) return;
   o.cur = raw; o.ready = false;
   resetStream();
+  installCaptions(o);
   const token = streamEpoch;
   const current = () => active === o && streamEpoch === token && o.cur === raw;
   $("empty").hidden = true;
@@ -716,7 +717,7 @@ function openPlayer(o) {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   saveProgress(true);
   hideUpNext(); closeMenu(); resetPlayerUI();
-  active = o; o.ready = false; rate = cfg.speed || 1; syncSpeed();
+  active = o; o.ready = false; rate = cfg.speed || 1;
   document.body.style.overflow = "hidden";
   $("player").hidden = false;
   $("pTitle").textContent = o.title;
@@ -746,6 +747,7 @@ function playEpisode(tid, s, i) {
     tid, id: pk(tid, s, i), fp: fpOf(e),
     title: tr(t.title) + (t.kind === "movie" ? "" : ", " + L().season + " " + (s + 1) + ": " + (i + 1) + " " + L().ep),
     subtitle: t.kind === "series" ? tr(e.title) : "",
+    captionKey: tid + "-" + s + "-" + i, captions: e.subtitles || [],
     dubs: Object.assign({ ru: e.video }, e.dub || {}),
     intro: e.intro || t.seasons[s].intro || null,
     credits: e.credits || t.seasons[s].credits || null,
@@ -756,7 +758,7 @@ function playEpisode(tid, s, i) {
 function playResume(tid) { const r = resumeFor(tid); playEpisode(tid, r.s, r.i); }
 function playTrailer(tid) {
   const t = T(tid), tl = t.seasons[tSeason].trailer;
-  openPlayer({ tid, title: L().trailerOf + ": " + tr(t.title), dubs: { ru: typeof tl === "string" ? { auto: tl } : tl } });
+  openPlayer({ tid, captionKey: tid + "-trailer-" + tSeason, captions: t.seasons[tSeason].subtitles || [], title: L().trailerOf + ": " + tr(t.title), dubs: { ru: typeof tl === "string" ? { auto: tl } : tl } });
 }
 function saveProgress(force) {
   if (!active || !active.id || !active.ready || !v.duration || !isFinite(v.duration)) return;
@@ -855,17 +857,11 @@ function switchDub(k) {
 }
 const speeds = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 function speedLabel(value) { return value.toLocaleString(lang === "ru" ? "ru-RU" : "en-US") + "×"; }
-function syncSpeed() {
-  $("speedValue").textContent = speedLabel(rate);
-  $("speedBtn").setAttribute("aria-label", L().speed + ": " + speedLabel(rate));
-}
 function closeMenu(restoreFocus = false) {
-  const trigger = menuOpen === "speedMenu" ? $("speedBtn") : $("gear");
-  $("qmenu").hidden = $("speedMenu").hidden = true;
+  $("qmenu").hidden = true;
   $("gear").setAttribute("aria-expanded", "false");
-  $("speedBtn").setAttribute("aria-expanded", "false");
   menuOpen = false;
-  if (restoreFocus) trigger.focus({ preventScroll: true });
+  if (restoreFocus) $("gear").focus({ preventScroll: true });
 }
 function menuGroup(title, items, compact = false) {
   return h("div", { class: compact ? "menu-group compact" : "menu-group", role: "group", "aria-label": title },
@@ -884,12 +880,30 @@ function showPlayerMenu(id, trigger) {
   if (firstOption) firstOption.focus({ preventScroll: true });
   poke();
 }
+function installCaptions(item) {
+  v.querySelectorAll("track[data-fidorium]").forEach(track => track.remove());
+  const generated = typeof FIDORIUM_CAPTIONS !== "undefined" ? FIDORIUM_CAPTIONS[item.captionKey] || [] : [];
+  [...(item.captions || []), ...(item.dubKey === "ru" ? generated : [])].forEach(data => {
+    if (!data.src || !data.srclang) return;
+    const track = h("track", { kind: "subtitles", src: data.src, srclang: data.srclang, label: data.label || data.srclang, "data-fidorium": "" });
+    track.onload = () => {
+      if (active === item && item.captionLanguage === track.srclang) track.track.mode = "showing";
+      updateSubtitleOptions();
+    };
+    track.onerror = () => { track.remove(); updateSubtitleOptions(); };
+    v.append(track);
+    if (item.captionLanguage === data.srclang) track.track.mode = "showing";
+  });
+}
 function subtitleOptions() {
   const title = lang === "ru" ? "Субтитры" : "Subtitles";
   const tracks = Array.from(v.textTracks || []).filter(track => track.kind === "subtitles" || track.kind === "captions");
   if (!tracks.length) return h("div", { class: "menu-group" }, h("div", { class: "mh" }, title),
     h("p", { class: "menu-note", role: "status" }, lang === "ru" ? "Недоступны для этого видео" : "Unavailable for this video"));
-  const select = chosen => tracks.forEach(track => { track.mode = track === chosen ? "showing" : "disabled"; });
+  const select = chosen => {
+    if (active) active.captionLanguage = chosen ? chosen.language : null;
+    tracks.forEach(track => { track.mode = track === chosen ? "showing" : "disabled"; });
+  };
   return menuGroup(title, [[lang === "ru" ? "Выкл." : "Off", !tracks.some(track => track.mode === "showing"), () => select(null)],
     ...tracks.map((track, i) => [track.label || track.language || title + " " + (i + 1), track.mode === "showing", () => select(track)])]);
 }
@@ -903,17 +917,10 @@ function openMenu() {
   const dk = a && a.dubs ? Object.keys(a.dubs).filter(k => sourcesOf(a.dubs[k]).length) : [];
   if (dk.length > 1) m.append(menuGroup(L().dub, dk.map(k => [L().dubNames[k] || k.toUpperCase(), k === a.dubKey, () => switchDub(k)])));
   if (a && a.srcs && a.srcs.length) m.append(menuGroup(L().quality, a.srcs.map(([k, u]) => [k === "auto" ? (lang === "ru" ? "Авто" : "Auto") : isNaN(k) ? k : k + "p", u === a.cur, () => switchSrc(u)])));
+  m.append(menuGroup(L().speed, speeds.map(value => [speedLabel(value), rate === value, () => { rate = value; v.playbackRate = value; }]), true));
   m.append(h("div", { id: "subtitleOptions" }, subtitleOptions()));
   if (a && a.cur) m.append(menuGroup(L().author, [[L().authorTool, null, openAuthor]]));
   showPlayerMenu("qmenu", $("gear"));
-}
-function openSpeedMenu() {
-  $("speedMenu").replaceChildren(menuGroup(L().speed, speeds.map(value => [speedLabel(value), rate === value, () => {
-    rate = value;
-    v.playbackRate = value;
-    syncSpeed();
-  }]), true));
-  showPlayerMenu("speedMenu", $("speedBtn"));
 }
 if (v.textTracks) ["addtrack", "removetrack"].forEach(event => v.textTracks.addEventListener(event, updateSubtitleOptions));
 
@@ -970,7 +977,7 @@ pl.addEventListener("pointerdown", () => { wasIdle = pl.classList.contains("idle
 ["mousemove", "pointerdown", "touchstart"].forEach(ev => pl.addEventListener(ev, poke, { passive: true }));
 pl.addEventListener("focusin", poke);
 pl.addEventListener("click", event => {
-  if (menuOpen && !event.target.closest("#gear, #qmenu, .speed-wrap")) { closeMenu(); poke(); }
+  if (menuOpen && !event.target.closest("#gear, #qmenu")) { closeMenu(); poke(); }
 });
 const seek = $("seek");
 function seekAt(ev) {
@@ -1021,12 +1028,6 @@ $("gear").onclick = () => {
   const wasOpen = menuOpen === "qmenu";
   closeMenu();
   if (!wasOpen) openMenu();
-  else poke();
-};
-$("speedBtn").onclick = () => {
-  const wasOpen = menuOpen === "speedMenu";
-  closeMenu();
-  if (!wasOpen) openSpeedMenu();
   else poke();
 };
 $("next").onclick = () => active && active.next && active.next();
